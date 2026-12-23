@@ -1,0 +1,5 @@
+node_modules
+dist
+.claude
+# Journal backups are private
+my-days-*.json

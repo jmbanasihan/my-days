@@ -1,0 +1,144 @@
+import { useEffect, useRef, useState } from 'react'
+import { supabase } from './sync.js'
+import { readUser, writeUser } from './storage.js'
+
+export function useUser() {
+  const [user, setUser] = useState(() => (supabase ? readUser() : null))
+  useEffect(() => {
+    if (!supabase) return
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      if (session) {
+        const next = { id: session.user.id, email: session.user.email }
+        writeUser(next)
+        setUser((old) => (old?.id === next.id ? old : next))
+      } else if (event === 'SIGNED_OUT') {
+        writeUser(null)
+        setUser(null)
+      }
+      // Any other missing session can just mean "offline", so the journal stays open.
+    })
+    return () => data.subscription.unsubscribe()
+  }, [])
+  return user
+}
+
+const MIN_PASSWORD = 12
+const MESSAGES = {
+  invalid_credentials: 'That email and password don’t match.',
+  otp_expired: 'That code is wrong or has expired. Check it, or ask for a new one.',
+  weak_password: 'That password is too easy to guess. Try a longer one.',
+  same_password: 'That’s your current password. Choose a new one.',
+  over_email_send_rate_limit: 'Too many emails were sent. Wait a while, then try again.',
+  over_request_rate_limit: 'Too many tries. Wait a few minutes, then try again.',
+}
+const explain = (e) => MESSAGES[e.code] || (e.status ? e.message : 'Could not reach Supabase. Check your internet connection.')
+const ok = ({ error }) => { if (error) throw error }
+
+const TITLES = { signin: 'Sign in', email: 'Reset your password', code: 'Check your email', password: 'Choose a new password', done: 'Password changed' }
+
+// Sign in, or: email > code from that email > new password. Passwords go straight to
+// Supabase over HTTPS, which stores only a salted bcrypt hash. This app never keeps them.
+export function SignIn({ onClose }) {
+  const ref = useRef(null)
+  const [step, setStep] = useState('signin')
+  const [email, setEmail] = useState('')
+  const [show, setShow] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [note, setNote] = useState('')
+  useEffect(() => { if (!ref.current.open) ref.current.showModal() }, [])
+  // Move focus to the new step's first field.
+  useEffect(() => { ref.current.querySelector('input, .solid')?.focus() }, [step])
+
+  function go(next) {
+    setError('')
+    setNote('')
+    setShow(false)
+    setStep(next)
+  }
+
+  async function attempt(work) {
+    setBusy(true)
+    setError('')
+    setNote('')
+    try { await work() } catch (e) { setError(explain(e)) } finally { setBusy(false) }
+  }
+
+  const sendCode = async () => ok(await supabase.auth.resetPasswordForEmail(email.trim()))
+
+  function submit(e) {
+    e.preventDefault()
+    const form = new FormData(e.currentTarget)
+    attempt(async () => {
+      if (step === 'signin') {
+        ok(await supabase.auth.signInWithPassword({ email: email.trim(), password: form.get('password') }))
+        onClose()
+      } else if (step === 'email') {
+        await sendCode()
+        go('code')
+      } else if (step === 'code') {
+        ok(await supabase.auth.verifyOtp({ email: email.trim(), token: form.get('code').replace(/\D/g, ''), type: 'recovery' }))
+        go('password')
+      } else if (step === 'password') {
+        ok(await supabase.auth.updateUser({ password: form.get('new-password') }))
+        go('done')
+        // Anyone still signed in with the old password has to sign in again.
+        const { error } = await supabase.auth.signOut({ scope: 'others' })
+        if (error) setNote('Your other devices could not be signed out. They may stay signed in.')
+      } else onClose()
+    })
+  }
+
+  const passwordField = (name, label, autoComplete, minLength) => (
+    <>
+      <label htmlFor={name}>{label}</label>
+      <input key={name} id={name} name={name} type={show ? 'text' : 'password'} autoComplete={autoComplete} minLength={minLength} required />
+      <label className="check"><input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} /> Show password</label>
+    </>
+  )
+  const button = { signin: 'Sign in', email: 'Send code', code: 'Continue', password: 'Save password', done: 'Done' }[step]
+
+  return (
+    <dialog ref={ref} onClose={onClose} aria-labelledby="signin-title">
+      <form onSubmit={submit}>
+        <h2 id="signin-title">{TITLES[step]}</h2>
+        {step === 'signin' && <p>Your journal will sync to every device you sign in on.</p>}
+        {step === 'email' && <p>We’ll email you a code to prove it’s you.</p>}
+        {step === 'code' && <p>If {email.trim()} has an account, a code is on its way. It can take a minute, so check spam too.</p>}
+        {step === 'password' && <p>Use at least {MIN_PASSWORD} characters. A few random words works well.</p>}
+        {step === 'done' && <p>You’re signed in with your new password.</p>}
+
+        {(step === 'signin' || step === 'email') && (
+          <>
+            <label htmlFor="email">Email</label>
+            <input id="email" name="email" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required />
+          </>
+        )}
+        {step === 'signin' && passwordField('password', 'Password', 'current-password')}
+        {step === 'code' && (
+          <>
+            <label htmlFor="code">Code</label>
+            <input id="code" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="\s*(\d\s*){6,10}" title="The digits from the email" required />
+          </>
+        )}
+        {step === 'password' && (
+          <>
+            <input type="email" autoComplete="username" value={email} readOnly hidden />
+            {passwordField('new-password', 'New password', 'new-password', MIN_PASSWORD)}
+          </>
+        )}
+
+        {error && <p role="alert">{error}</p>}
+        {note && <p role="status">{note}</p>}
+        <div>
+          <button className="solid" disabled={busy}>{busy ? 'One moment…' : button}</button>
+          {step === 'signin' && <button type="button" onClick={() => go('email')}>Forgot password</button>}
+          {step === 'code' && (
+            <button type="button" disabled={busy} onClick={() => attempt(async () => { await sendCode(); setNote('A new code was sent. Only the newest one works.') })}>Send again</button>
+          )}
+          {step !== 'done' && <button type="button" onClick={onClose}>Cancel</button>}
+        </div>
+      </form>
+    </dialog>
+  )
+}

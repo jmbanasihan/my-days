@@ -1,0 +1,19 @@
+# My days
+
+A journal with daily, monthly and yearly bulleted lists. Built with React and Vite.
+
+Entries are saved in the browser. With Supabase set up, they also sync to your own account there. They are never part of this repository.
+
+## Sync with Supabase
+
+1. Run `supabase/setup.sql` in the project's SQL Editor.
+2. Add yourself under Authentication > Users, and turn off new sign-ups.
+3. Put the project URL and publishable key in `.env`. Both are safe to publish. A secret key is not.
+4. For "Forgot password", set up custom SMTP under Authentication, then paste `supabase/reset-email.html` into the Reset password email template.
+
+## Run it
+
+    npm install
+    npm run dev
+
+Every push to `main` builds the site and publishes it to GitHub Pages.
