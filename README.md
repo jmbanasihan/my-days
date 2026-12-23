@@ -16,4 +16,4 @@ Entries are saved in the browser. With Supabase set up, they also sync to your o
     npm install
     npm run dev
 
-Every push to `main` builds the site and publishes it to GitHub Pages.
+Every push to `main` is built and published by Cloudflare at https://my-days.lvnaa.workers.dev.
