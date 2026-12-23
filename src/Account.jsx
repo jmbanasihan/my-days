@@ -1,22 +1,33 @@
 import { useEffect, useRef, useState } from 'react'
 import { supabase } from './sync.js'
 import { readUser, writeUser } from './storage.js'
+import { applyTheme } from './themes.js'
+
+const profile = (u) => ({ id: u.id, email: u.email, created: u.created_at, name: u.user_metadata?.name || '', theme: u.user_metadata?.theme })
 
 export function useUser() {
   const [user, setUser] = useState(() => (supabase ? readUser() : null))
   useEffect(() => {
     if (!supabase) return
+    function accept(account) {
+      const next = profile(account)
+      const old = readUser()
+      writeUser(next)
+      if (next.theme && next.theme !== old?.theme) applyTheme(next.theme)
+      setUser((now) => (JSON.stringify(now) === JSON.stringify(next) ? now : next))
+    }
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
       if (session) {
-        const next = { id: session.user.id, email: session.user.email }
-        writeUser(next)
-        setUser((old) => (old?.id === next.id ? old : next))
+        // The other events repeat this browser's saved copy, which can be older than the account.
+        if (session.user.id !== readUser()?.id || event === 'USER_UPDATED') accept(session.user)
       } else if (event === 'SIGNED_OUT') {
         writeUser(null)
         setUser(null)
       }
       // Any other missing session can just mean "offline", so the journal stays open.
     })
+    // Pick up a name or theme changed on another device.
+    if (readUser()) supabase.auth.getUser().then(({ data }) => data.user && data.user.id === readUser()?.id && accept(data.user))
     return () => data.subscription.unsubscribe()
   }, [])
   return user
@@ -31,7 +42,7 @@ const MESSAGES = {
   over_email_send_rate_limit: 'Too many emails were sent. Wait a while, then try again.',
   over_request_rate_limit: 'Too many tries. Wait a few minutes, then try again.',
 }
-const explain = (e) => MESSAGES[e.code] || (e.status ? e.message : 'Could not reach Supabase. Check your internet connection.')
+export const explain = (e) => MESSAGES[e.code] || (e.status ? e.message : 'Could not reach Supabase. Check your internet connection.')
 const ok = ({ error }) => { if (error) throw error }
 
 const TITLES = { signin: 'Sign in', email: 'Reset your password', code: 'Check your email', password: 'Choose a new password', done: 'Password changed' }

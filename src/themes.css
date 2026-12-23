@@ -1,0 +1,11 @@
+/* Each theme: page, cards, text, soft buttons, outlines, thin lines, highlight, text on highlight. */
+:root, [data-theme=plum] { color-scheme: dark; --bg: #2b0e22; --paper: #421a35; --ink: #ffe3ec; --soft: #5a2849; --mid: #a65580; --line: #6d3659; --red: #ff7a66; --on-red: #2b0e22; }
+[data-theme=midnight] { color-scheme: dark; --bg: #0d1530; --paper: #18234a; --ink: #e2e9ff; --soft: #25335f; --mid: #6379bd; --line: #33437a; --red: #ffb454; --on-red: #0d1530; }
+[data-theme=forest] { color-scheme: dark; --bg: #0f2119; --paper: #1a3428; --ink: #e3f5e6; --soft: #27483a; --mid: #5c9377; --line: #37604c; --red: #f6c453; --on-red: #0f2119; }
+[data-theme=cocoa] { color-scheme: dark; --bg: #24160f; --paper: #38241a; --ink: #fbe9da; --soft: #4d3426; --mid: #a5765a; --line: #664735; --red: #ff9a5c; --on-red: #24160f; }
+[data-theme=graphite] { color-scheme: dark; --bg: #18191b; --paper: #26282b; --ink: #f0f1f2; --soft: #36393d; --mid: #7f858d; --line: #484c52; --red: #6fc3ff; --on-red: #18191b; }
+[data-theme=pink] { color-scheme: light; --bg: #f7b6c8; --paper: #ffffff; --ink: #3b0d2c; --soft: #fde6ec; --mid: #c4688a; --line: #e9a0b6; --red: #cf2318; --on-red: #ffffff; }
+[data-theme=sky] { color-scheme: light; --bg: #a9d6f5; --paper: #ffffff; --ink: #0b2a45; --soft: #e2f2fd; --mid: #4d8dba; --line: #a3cbe6; --red: #c2341d; --on-red: #ffffff; }
+[data-theme=mint] { color-scheme: light; --bg: #a8e0c5; --paper: #ffffff; --ink: #0c3326; --soft: #def5ea; --mid: #43916f; --line: #9ed3ba; --red: #b83280; --on-red: #ffffff; }
+[data-theme=peach] { color-scheme: light; --bg: #ffc9a3; --paper: #ffffff; --ink: #45200d; --soft: #ffeada; --mid: #bd7343; --line: #efbd99; --red: #b3261e; --on-red: #ffffff; }
+[data-theme=paper] { color-scheme: light; --bg: #ececec; --paper: #ffffff; --ink: #1c1c1e; --soft: #e6e6e8; --mid: #7d7d84; --line: #cfcfd4; --red: #1a5fd0; --on-red: #ffffff; }

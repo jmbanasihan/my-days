@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { SignIn, useUser } from './Account.jsx'
+import { Avatar, Settings } from './Settings.jsx'
 import { clean, load, merge } from './journal.js'
 import { useJournal } from './useJournal.js'
 import { makeSample } from './sample.js'
@@ -161,6 +162,11 @@ function Journal({ user, onSignIn }) {
           ))}
         </nav>
         {supabase && !sample && (!user || journal.status === 'signin') && <button onClick={onSignIn}>Sign in</button>}
+        {user && !sample && (
+          <button className="me" aria-current={tab === 'Settings' ? 'page' : undefined} onClick={() => setTab('Settings')}>
+            <Avatar user={user} /> Settings
+          </button>
+        )}
         <button className="solid" onClick={surprise} disabled={!hasEntries}>Random memory</button>
       </header>
 
@@ -202,6 +208,7 @@ function Journal({ user, onSignIn }) {
           </Year>
         )}
         {tab === 'Search' && <Search {...{ days, query, setQuery }} onPick={openList} />}
+        {tab === 'Settings' && user && <Settings user={user} onSignOut={leave} />}
       </main>
 
       {!sample && (
@@ -213,8 +220,7 @@ function Journal({ user, onSignIn }) {
           <label className="button">Restore backup
             <input type="file" accept=".json,application/json" onChange={restore} />
           </label>
-          <button onClick={() => { setSample(makeSample()); setNotice(null) }}>See it with sample days</button>
-          {user && <button onClick={leave}>Sign out</button>}
+          <button onClick={() => { setSample(makeSample()); setNotice(null); setTab((t) => (t === 'Settings' ? 'Journal' : t)) }}>See it with sample days</button>
         </footer>
       )}
 
@@ -459,7 +465,7 @@ function Year({ days, today, y, layout, setLayout, onYear, onPick, children }) {
     <div className="split">
       <section>
         {bar}
-        <p>{count(inYear.filter((d) => d.length === 10).length, 'day')} written down. Brighter squares have more bullets, coral ones have a highlight.</p>
+        <p>{count(inYear.filter((d) => d.length === 10).length, 'day')} written down. Stronger color means more bullets, and days with a highlight have a color of their own.</p>
         <div className="months">
           {Array.from({ length: 12 }, (_, m) => (
             <div key={m}>
