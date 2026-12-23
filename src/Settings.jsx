@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { explain } from './Account.jsx'
 import { AVATARS } from './avatars.jsx'
+import { Modal } from './Modal.jsx'
 import { supabase } from './sync.js'
 import { THEMES, applyTheme, currentTheme } from './themes.js'
-import { card, dialog, dialogButtons, dialogLabel, hiddenRadio, iconButton, solid } from './ui.js'
+import { card, dialogButtons, dialogLabel, hiddenRadio, iconButton, solid } from './ui.js'
 
 const section = `${card} grid justify-items-start gap-3.5 p-[clamp(18px,3vw,30px)]`
 
@@ -43,23 +44,6 @@ function NameForm({ id, saved, onSaved, onCancel }) {
         <button className={solid} disabled={saving || !name.trim() || name.trim() === saved}>{saving ? 'Saving…' : 'Save'}</button>
       </div>
     </form>
-  )
-}
-
-function Modal({ title, onClose, children }) {
-  const ref = useRef(null)
-  useEffect(() => {
-    if (ref.current.open) return
-    ref.current.showModal()
-    const field = ref.current.querySelector('input:checked, input:not([type=radio])')
-    field?.focus()
-    if (field?.type === 'text') field.select()
-  }, [])
-  return (
-    <dialog ref={ref} className={dialog} onClose={onClose} aria-labelledby="modal-title">
-      <h2 id="modal-title" className="mb-4">{title}</h2>
-      {children(() => ref.current?.close())}
-    </dialog>
   )
 }
 

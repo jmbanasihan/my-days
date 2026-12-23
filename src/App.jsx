@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { SignIn, useUser } from './Account.jsx'
+import { Modal } from './Modal.jsx'
 import { Avatar, Settings } from './Settings.jsx'
 import { clean, load, merge } from './journal.js'
 import { useJournal } from './useJournal.js'
@@ -7,7 +8,7 @@ import { makeSample } from './sample.js'
 import { format, longDate, monthDays, monthName, periodName, todayKey, toDate } from './dates.js'
 import { erase, journalKey, read, saveBackup, write } from './storage.js'
 import { signOut, supabase } from './sync.js'
-import { card, solid } from './ui.js'
+import { card, dialogButtons, solid } from './ui.js'
 
 const TABS = ['Calendar', 'Year', 'Search']
 const wide = 'mx-auto max-w-[1320px] px-[max(16px,3vw)] py-5'
@@ -18,6 +19,12 @@ const barTitle = 'mr-auto phone:basis-full'
 const barButton = 'bg-card phone:px-3'
 const week = 'grid grid-cols-7 gap-1.5 phone:gap-1'
 const row = 'w-full rounded-none bg-transparent px-0 py-2.5 text-left wrap-anywhere shadow-none hover:underline'
+// How big the days in the grid are, and how many bullets fit in each.
+const DAY_SIZES = {
+  '1x': { shown: 2, cell: 'min-h-[104px] text-[14px]', bullet: 'block truncate not-first:mt-[3px]' },
+  '2x': { shown: 6, cell: 'min-h-[170px] text-[15px]', bullet: 'line-clamp-2 wrap-anywhere not-first:mt-1.5' },
+  '3x': { shown: Infinity, cell: 'min-h-[260px] text-[17px]', bullet: 'block wrap-anywhere not-first:mt-2' },
+}
 const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
 const tagsIn = (text) => text.toLowerCase().match(/#[\p{L}\p{N}_-]+/gu) || []
 
@@ -62,9 +69,13 @@ function Journal({ user, onSignIn }) {
   const [selected, setSelected] = useState(today)
   const [view, setView] = useState(() => monthOf(today))
   const [scope, setScope] = useState('Day') // which list is open: Day, Month or Year
+  const [monthLayout, setMonthLayout] = useLayout('my-days-layout', ['Grid', 'List'])
+  const [daySize, setDaySize] = useLayout('my-days-day-size', Object.keys(DAY_SIZES))
+  const bigDays = monthLayout === 'Grid' && daySize !== '1x' // the calendar gets the full width
   const [yearLayout, setYearLayout] = useLayout('my-days-year-layout', ['List', 'Overview'])
   const [query, setQuery] = useState('')
   const [notice, setNotice] = useState(null)
+  const [deleting, setDeleting] = useState(null) // the bullet waiting for a yes: { day, item }
   const dayRef = useRef(null)
 
   const days = sample || journal.days
@@ -99,8 +110,8 @@ function Journal({ user, onSignIn }) {
     setView(monthOf(k.length === 7 ? `${k}-01` : k))
     setScope(k.length === 7 ? 'Month' : 'Day')
     setTab('Calendar')
-    // On a phone the day sits below the calendar, so bring it into view.
-    if (scroll && window.matchMedia('(max-width: 860px)').matches) {
+    // On a phone, or with 2x or 3x days, the day sits below the calendar, so bring it into view.
+    if (scroll && (bigDays || window.matchMedia('(max-width: 860px)').matches)) {
       setTimeout(() => dayRef.current?.scrollIntoView({ block: 'start' }))
     }
   }
@@ -204,15 +215,15 @@ function Journal({ user, onSignIn }) {
 
       <main className={wide}>
         {tab === 'Calendar' && (
-          <div className={split}>
-            <Month {...{ days, today, view, setView }} selected={open} onPick={openList} />
+          <div className={bigDays ? 'grid gap-7' : split}>
+            <Month {...{ days, today, view, setView, daySize, setDaySize }} layout={monthLayout} setLayout={setMonthLayout} selected={open} onPick={openList} />
             <div ref={dayRef} className="grid scroll-mt-3 gap-6">
               <div className="-mb-3 grid grid-cols-3 gap-1" role="group" aria-label="List to show">
                 {[['Day', 'Daily'], ['Month', 'Monthly'], ['Year', 'Yearly']].map(([s, label]) => (
                   <button key={s} className="justify-center bg-transparent aria-pressed:bg-ink aria-pressed:font-bold aria-pressed:text-page" aria-pressed={scope === s} onClick={() => setScope(s)}>{label}</button>
                 ))}
               </div>
-              <List key={open} {...{ days, today }} period={open} setItems={setItems} onRemove={remove}
+              <List key={open} {...{ days, today }} period={open} setItems={setItems} onRemove={(day, item) => setDeleting({ day, item })}
                 onAddLines={addLines} onMove={showYear}
                 onTag={(t) => { setQuery(t); setTab('Search') }} />
               <LookBack days={days} period={open} onPick={scope === 'Year' ? showYear : openList} />
@@ -221,7 +232,7 @@ function Journal({ user, onSignIn }) {
         )}
         {tab === 'Year' && (
           <Year {...{ days, today }} y={view.y} layout={yearLayout} setLayout={setYearLayout} onYear={showYear} onPick={openList}>
-            <List key={view.y} page {...{ days, today }} period={String(view.y)} setItems={setItems} onRemove={remove}
+            <List key={view.y} page {...{ days, today }} period={String(view.y)} setItems={setItems} onRemove={(day, item) => setDeleting({ day, item })}
               onAddLines={addLines} onTag={(t) => { setQuery(t); setTab('Search') }} />
           </Year>
         )}
@@ -240,6 +251,20 @@ function Journal({ user, onSignIn }) {
           </label>
           <button onClick={() => { setSample(makeSample()); setNotice(null); setTab((t) => (t === 'Settings' ? 'Calendar' : t)) }}>See it with sample days</button>
         </footer>
+      )}
+
+      {deleting && (
+        <Modal title="Delete this bullet?" onClose={() => setDeleting(null)}>
+          {(close) => (
+            <>
+              <p className="line-clamp-4 wrap-anywhere">{deleting.item.text}</p>
+              <div className={`${dialogButtons} pt-2.5`}>
+                <button onClick={close}>Cancel</button>
+                <button className={solid} onClick={() => { remove(deleting.day, deleting.item); close() }}>Delete</button>
+              </div>
+            </>
+          )}
+        </Modal>
       )}
 
       <div role="status" className="pointer-events-none fixed inset-x-4 bottom-4 grid justify-items-center">
@@ -274,17 +299,16 @@ function useLayout(name, options) {
   }]
 }
 
-function Switch({ options, value, onChange }) {
+function Switch({ label = 'View', className = 'phone:ml-auto', options, value, onChange }) {
   return (
-    <div className="flex gap-[3px] rounded-[14px] bg-card p-[3px] phone:ml-auto" role="group" aria-label="View">
+    <div className={`flex gap-[3px] rounded-[14px] bg-card p-[3px] ${className}`} role="group" aria-label={label}>
       {options.map((o) => <button key={o} className="bg-card aria-pressed:bg-ink aria-pressed:text-page phone:px-3" aria-pressed={value === o} onClick={() => onChange(o)}>{o}</button>)}
     </div>
   )
 }
 
 // One month, as a calendar grid or as a list.
-function Month({ days, today, selected, view, setView, onPick }) {
-  const [layout, setLayout] = useLayout('my-days-layout', ['Grid', 'List'])
+function Month({ days, today, selected, view, setView, layout, setLayout, daySize, setDaySize, onPick }) {
   const { y, m } = view
   const now = monthOf(today)
   const isCurrent = y === now.y && m === now.m
@@ -299,11 +323,13 @@ function Month({ days, today, selected, view, setView, onPick }) {
         <button className={barButton} onClick={() => move(-1)} aria-label="Previous month">←</button>
         <button className={barButton} onClick={() => move(1)} disabled={isCurrent} aria-label="Next month">→</button>
         <button className={barButton} onClick={() => onPick(today, false)}>Today</button>
+        {/* Phones are too narrow for text inside the days. */}
+        {layout === 'Grid' && <Switch label="Day size" className="phone:hidden" options={Object.keys(DAY_SIZES)} value={daySize} onChange={setDaySize} />}
         <Switch options={['Grid', 'List']} value={layout} onChange={setLayout} />
       </div>
       {layout === 'List'
         ? <MonthList {...{ days, today, selected, y, m, onPick }} />
-        : <MonthGrid {...{ days, today, selected, y, m, onPick }} />}
+        : <MonthGrid {...{ days, today, selected, y, m, daySize, onPick }} />}
     </section>
   )
 }
@@ -337,7 +363,8 @@ function MonthList({ days, today, selected, y, m, onPick }) {
   )
 }
 
-function MonthGrid({ days, today, selected, y, m, onPick }) {
+function MonthGrid({ days, today, selected, y, m, daySize, onPick }) {
+  const size = DAY_SIZES[daySize]
   return (
     <>
       <div className={`${week} mb-1.5 text-center text-[15px]`} aria-hidden="true">
@@ -350,7 +377,8 @@ function MonthGrid({ days, today, selected, y, m, onPick }) {
           const starred = items.some((x) => x.star)
           return (
             <button key={day}
-              className={`group relative flex min-h-[104px] flex-col items-stretch gap-1 p-2 text-left text-[14px] leading-tight
+              className={`group relative flex flex-col items-stretch gap-1 p-2 text-left leading-tight
+                ${size.cell}
                 disabled:opacity-70 disabled:inset-ring disabled:inset-ring-line aria-pressed:inset-ring-4 aria-pressed:inset-ring-ink
                 phone:min-h-[54px] phone:items-center phone:gap-0 phone:px-0.5 phone:py-1.5
                 ${starred ? 'bg-accent text-on-accent' : 'bg-card disabled:bg-transparent'}`}
@@ -360,7 +388,8 @@ function MonthGrid({ days, today, selected, y, m, onPick }) {
               onClick={() => onPick(day)}>
               <b className="text-[18px] decoration-accent decoration-3 underline-offset-4 group-aria-[current=date]:underline">{Number(day.slice(8))}</b>
               <span className="phone:hidden">
-                {[...items].sort((a, b) => b.star - a.star).slice(0, 2).map((x) => <span key={x.id} className="block truncate not-first:mt-[3px]">{x.text}</span>)}
+                {[...items].sort((a, b) => b.star - a.star).slice(0, size.shown).map((x) => <span key={x.id} className={size.bullet}>{x.text}</span>)}
+                {daySize === '2x' && items.length > size.shown && <span className="mt-1.5 block font-bold">+{items.length - size.shown} more</span>}
               </span>
               {items.length > 0 && <i className="absolute top-[9px] right-[9px] not-italic phone:static phone:text-[13px]">{items.length}</i>}
             </button>
