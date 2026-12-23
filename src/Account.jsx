@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { sessionOwner, supabase } from './sync.js'
 import { readUser, staySignedIn, writeUser } from './storage.js'
 import { applyTheme } from './themes.js'
+import { dialog, dialogButtons, dialogLabel, iconButton, solid } from './ui.js'
 
 const profile = (u) => ({ id: u.id, email: u.email, created: u.created_at, name: u.user_metadata?.name || '', avatar: u.user_metadata?.avatar || '', theme: u.user_metadata?.theme })
 
@@ -48,6 +49,7 @@ const MESSAGES = {
 export const explain = (e) => MESSAGES[e.code] || (e.status ? e.message : 'Could not reach Supabase. Check your internet connection.')
 const ok = ({ error }) => { if (error) throw error }
 
+const link = 'justify-self-end bg-transparent px-0 py-2 underline underline-offset-[3px] shadow-none hover:decoration-2'
 const TITLES = { signin: 'Sign in', email: 'Reset your password', code: 'Check your email', password: 'Choose a new password', done: 'Password changed' }
 
 // Sign in, or: email > code from that email > new password. Passwords go straight to
@@ -63,7 +65,7 @@ export function SignIn({ onClose }) {
   const [note, setNote] = useState('')
   useEffect(() => { if (!ref.current.open) ref.current.showModal() }, [])
   // Move focus to the new step's first field.
-  useEffect(() => { ref.current.querySelector('input, .solid')?.focus() }, [step])
+  useEffect(() => { ref.current.querySelector('input:not([hidden]), button')?.focus() }, [step])
 
   function go(next) {
     setError('')
@@ -108,10 +110,10 @@ export function SignIn({ onClose }) {
 
   const passwordField = (name, label, autoComplete, minLength) => (
     <>
-      <label htmlFor={name}>{label}</label>
-      <span className="secret">
-        <input key={name} id={name} name={name} type={show ? 'text' : 'password'} autoComplete={autoComplete} minLength={minLength} required />
-        <button type="button" aria-label="Show password" aria-pressed={show} title={show ? 'Hide password' : 'Show password'} onClick={() => setShow(!show)}>
+      <label htmlFor={name} className={dialogLabel}>{label}</label>
+      <span className="relative">
+        <input key={name} id={name} name={name} className="pr-[52px] [&::-ms-reveal]:hidden" type={show ? 'text' : 'password'} autoComplete={autoComplete} minLength={minLength} required />
+        <button type="button" className={`${iconButton} absolute top-px right-0.5`} aria-label="Show password" aria-pressed={show} title={show ? 'Hide password' : 'Show password'} onClick={() => setShow(!show)}>
           <Eye open={show} />
         </button>
       </span>
@@ -120,8 +122,8 @@ export function SignIn({ onClose }) {
   const button = { signin: 'Sign in', email: 'Send code', code: 'Continue', password: 'Save password', done: 'Done' }[step]
 
   return (
-    <dialog ref={ref} onClose={onClose} aria-labelledby="signin-title">
-      <form onSubmit={submit}>
+    <dialog ref={ref} className={dialog} onClose={onClose} aria-labelledby="signin-title">
+      <form className="grid gap-2.5" onSubmit={submit}>
         <h2 id="signin-title">{TITLES[step]}</h2>
         {step === 'signin' && <p>Your journal will sync to every device you sign in on.</p>}
         {step === 'email' && <p>We’ll email you a code to prove it’s you.</p>}
@@ -131,25 +133,25 @@ export function SignIn({ onClose }) {
 
         {(step === 'signin' || step === 'email') && (
           <>
-            <label htmlFor="email">Email</label>
+            <label htmlFor="email" className={dialogLabel}>Email</label>
             <input id="email" name="email" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required />
           </>
         )}
         {step === 'signin' && passwordField('password', 'Password', 'current-password')}
         {step === 'signin' && (
           <>
-            <span className="under">
-              <label className="check"><input type="checkbox" checked={stay} onChange={(e) => setStay(e.target.checked)} /> Stay signed in</label>
-              <button type="button" className="link" onClick={() => go('email')}>Forgot password?</button>
+            <span className="-mt-1 flex flex-wrap items-center justify-between gap-x-3">
+              <label className="flex min-h-11 cursor-pointer items-center gap-[9px]"><input className="m-0 size-5 min-h-5 flex-none accent-ink" type="checkbox" checked={stay} onChange={(e) => setStay(e.target.checked)} /> Stay signed in</label>
+              <button type="button" className={link} onClick={() => go('email')}>Forgot password?</button>
             </span>
             {!stay && <p role="status">You’ll be signed out when you close this tab. Best for a shared computer.</p>}
           </>
         )}
         {step === 'code' && (
           <>
-            <label htmlFor="code">Code</label>
+            <label htmlFor="code" className={dialogLabel}>Code</label>
             <input id="code" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="\s*(\d\s*){6,10}" title="The digits from the email" required />
-            <button type="button" className="link" disabled={busy} onClick={() => attempt(async () => { await sendCode(); setNote('A new code was sent. Only the newest one works.') })}>Send a new code</button>
+            <button type="button" className={`${link} -mt-1.5`} disabled={busy} onClick={() => attempt(async () => { await sendCode(); setNote('A new code was sent. Only the newest one works.') })}>Send a new code</button>
           </>
         )}
         {step === 'password' && (
@@ -159,11 +161,11 @@ export function SignIn({ onClose }) {
           </>
         )}
 
-        {error && <p role="alert">{error}</p>}
+        {error && <p role="alert" className="text-accent">{error}</p>}
         {note && <p role="status">{note}</p>}
-        <div>
+        <div className={dialogButtons}>
           {step !== 'done' && <button type="button" onClick={onClose}>Cancel</button>}
-          <button className="solid" disabled={busy}>{busy ? 'One moment…' : button}</button>
+          <button className={solid} disabled={busy}>{busy ? 'One moment…' : button}</button>
         </div>
       </form>
     </dialog>

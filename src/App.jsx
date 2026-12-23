@@ -7,8 +7,17 @@ import { makeSample } from './sample.js'
 import { format, longDate, monthDays, monthName, periodName, todayKey, toDate } from './dates.js'
 import { erase, journalKey, read, saveBackup, write } from './storage.js'
 import { signOut, supabase } from './sync.js'
+import { card, solid } from './ui.js'
 
-const TABS = ['Journal', 'Year', 'Search']
+const TABS = ['Calendar', 'Year', 'Search']
+const wide = 'mx-auto max-w-[1320px] px-[max(16px,3vw)] py-5'
+const split = 'grid grid-cols-[minmax(0,1fr)_minmax(320px,400px)] items-start gap-7 narrow:grid-cols-[minmax(0,1fr)]'
+const strip = 'flex flex-wrap items-center gap-x-4 gap-y-2 bg-ink px-[max(16px,3vw)] py-2 text-page'
+const bar = 'mb-3.5 flex flex-wrap items-center gap-2'
+const barTitle = 'mr-auto phone:basis-full'
+const barButton = 'bg-card phone:px-3'
+const week = 'grid grid-cols-7 gap-1.5 phone:gap-1'
+const row = 'w-full rounded-none bg-transparent px-0 py-2.5 text-left wrap-anywhere shadow-none hover:underline'
 const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
 const tagsIn = (text) => text.toLowerCase().match(/#[\p{L}\p{N}_-]+/gu) || []
 
@@ -49,7 +58,7 @@ function Journal({ user, onSignIn }) {
   const [guest, setGuest] = useState(() => (user ? load() : {})) // written here before signing in
   const today = useToday()
   const [sample, setSample] = useState(null) // sample days live in memory only
-  const [tab, setTab] = useState('Journal')
+  const [tab, setTab] = useState('Calendar')
   const [selected, setSelected] = useState(today)
   const [view, setView] = useState(() => monthOf(today))
   const [scope, setScope] = useState('Day') // which list is open: Day, Month or Year
@@ -77,7 +86,7 @@ function Journal({ user, onSignIn }) {
     setView((v) => ({ y: Number(k), m: Number(k) === now.y ? Math.min(v.m, now.m) : v.m }))
   }
 
-  // Opens a day or month in the Journal tab, or a year in the Year tab.
+  // Opens a day or month in the Calendar tab, or a year in the Year tab.
   function openList(k, scroll = true) {
     if (k.length === 4) {
       showYear(k)
@@ -89,7 +98,7 @@ function Journal({ user, onSignIn }) {
     if (k.length === 10) setSelected(k)
     setView(monthOf(k.length === 7 ? `${k}-01` : k))
     setScope(k.length === 7 ? 'Month' : 'Day')
-    setTab('Journal')
+    setTab('Calendar')
     // On a phone the day sits below the calendar, so bring it into view.
     if (scroll && window.matchMedia('(max-width: 860px)').matches) {
       setTimeout(() => dayRef.current?.scrollIntoView({ block: 'start' }))
@@ -118,7 +127,7 @@ function Journal({ user, onSignIn }) {
 
   function surprise() {
     // Earlier days, months and years, but not the list already on screen.
-    const showing = { Journal: open, Year: String(view.y) }[tab]
+    const showing = { Calendar: open, Year: String(view.y) }[tab]
     const past = Object.keys(days).filter((d) => d < today.slice(0, d.length))
     const others = past.filter((d) => d !== showing)
     if (!others.length) {
@@ -162,44 +171,45 @@ function Journal({ user, onSignIn }) {
 
   return (
     <>
-      <header>
-        <h1><Logo /> My days</h1>
-        <nav aria-label="Views">
+      <header className={`${wide} flex flex-wrap items-center gap-x-7 gap-y-3 phone:gap-x-2`}>
+        <h1 className="flex items-center gap-[.25em] whitespace-nowrap phone:flex-[1_0_calc(100%-180px)]"><Logo /> My days</h1>
+        <nav aria-label="Views" className="flex gap-1 phone:order-1 phone:gap-0">
           {TABS.map((t) => (
-            <button key={t} aria-current={tab === t ? 'page' : undefined} onClick={() => setTab(t)}>{t}</button>
+            <button key={t} className="bg-transparent aria-[current=page]:bg-card aria-[current=page]:font-bold phone:px-[9px] phone:text-[16px]"
+              aria-current={tab === t ? 'page' : undefined} onClick={() => setTab(t)}>{t}</button>
           ))}
         </nav>
-        <button className="solid random" onClick={surprise}>Random memory</button>
+        <button className={`${solid} mr-auto phone:order-1 phone:mr-0 phone:ml-auto phone:px-[9px] phone:text-[16px]`} onClick={surprise}>Random memory</button>
         {supabase && !sample && (!user || journal.status === 'signin') && <button onClick={onSignIn}>Sign in</button>}
         {user && !sample && (
-          <button className="me" aria-current={tab === 'Settings' ? 'page' : undefined} onClick={() => setTab('Settings')}>
+          <button className="gap-2.5 pl-2 aria-[current=page]:bg-card aria-[current=page]:font-bold" aria-current={tab === 'Settings' ? 'page' : undefined} onClick={() => setTab('Settings')}>
             <Avatar user={user} /> Settings
           </button>
         )}
       </header>
 
       {sample && (
-        <p className="strip">
+        <p className={strip}>
           These are made-up sample days. Nothing here is saved.
-          <button onClick={() => { setSample(null); setNotice(null) }}>Back to my journal</button>
+          <button className="text-ink" onClick={() => { setSample(null); setNotice(null) }}>Back to my journal</button>
         </p>
       )}
       {user && !sample && Object.keys(guest).length > 0 && (
-        <p className="strip">
+        <p className={strip}>
           This browser has {count(Object.keys(guest).length, 'list')} written before you signed in.
-          <button onClick={adoptGuest}>Add to my account</button>
+          <button className="text-ink" onClick={adoptGuest}>Add to my account</button>
         </p>
       )}
-      {journal.error && <p className="strip" role="alert">{journal.error}</p>}
+      {journal.error && <p className={strip} role="alert">{journal.error}</p>}
 
-      <main>
-        {tab === 'Journal' && (
-          <div className="split">
+      <main className={wide}>
+        {tab === 'Calendar' && (
+          <div className={split}>
             <Month {...{ days, today, view, setView }} selected={open} onPick={openList} />
-            <div ref={dayRef} className="side">
-              <div className="scopes" role="group" aria-label="List to show">
+            <div ref={dayRef} className="grid scroll-mt-3 gap-6">
+              <div className="-mb-3 grid grid-cols-3 gap-1" role="group" aria-label="List to show">
                 {[['Day', 'Daily'], ['Month', 'Monthly'], ['Year', 'Yearly']].map(([s, label]) => (
-                  <button key={s} aria-pressed={scope === s} onClick={() => setScope(s)}>{label}</button>
+                  <button key={s} className="justify-center bg-transparent aria-pressed:bg-ink aria-pressed:font-bold aria-pressed:text-page" aria-pressed={scope === s} onClick={() => setScope(s)}>{label}</button>
                 ))}
               </div>
               <List key={open} {...{ days, today }} period={open} setItems={setItems} onRemove={remove}
@@ -220,24 +230,24 @@ function Journal({ user, onSignIn }) {
       </main>
 
       {!sample && (
-        <footer>
+        <footer className={`${wide} flex flex-wrap items-center gap-2.5`}>
           {user
-            ? <p>Signed in as {user.email}. <span role="status">{SYNC[journal.status]}</span></p>
-            : <p>Your journal is saved in this browser only. Save a backup now and then.</p>}
+            ? <p className="flex-[1_1_280px]">Signed in as {user.email}. <span role="status">{SYNC[journal.status]}</span></p>
+            : <p className="flex-[1_1_280px]">Your journal is saved in this browser only. Save a backup now and then.</p>}
           <button onClick={backup} disabled={!hasEntries}>Save backup</button>
           <label className="button">Restore backup
-            <input type="file" accept=".json,application/json" onChange={restore} />
+            <input className="absolute size-px min-h-0 p-0 opacity-0" type="file" accept=".json,application/json" onChange={restore} />
           </label>
-          <button onClick={() => { setSample(makeSample()); setNotice(null); setTab((t) => (t === 'Settings' ? 'Journal' : t)) }}>See it with sample days</button>
+          <button onClick={() => { setSample(makeSample()); setNotice(null); setTab((t) => (t === 'Settings' ? 'Calendar' : t)) }}>See it with sample days</button>
         </footer>
       )}
 
-      <div role="status" className="toast-area">
+      <div role="status" className="pointer-events-none fixed inset-x-4 bottom-4 grid justify-items-center">
         {notice && (
-          <p className="toast">
+          <p className="pointer-events-auto flex flex-wrap items-center gap-2 rounded-[14px] bg-ink py-2 pr-2 pl-4.5 text-page">
             {notice.text}
-            {notice.undo && <button onClick={() => { notice.undo(); setNotice(null) }}>Undo</button>}
-            <button onClick={() => setNotice(null)}>Dismiss</button>
+            {notice.undo && <button className="text-ink" onClick={() => { notice.undo(); setNotice(null) }}>Undo</button>}
+            <button className="text-ink" onClick={() => setNotice(null)}>Dismiss</button>
           </p>
         )}
       </div>
@@ -266,15 +276,15 @@ function useLayout(name, options) {
 
 function Switch({ options, value, onChange }) {
   return (
-    <div className="switch" role="group" aria-label="View">
-      {options.map((o) => <button key={o} aria-pressed={value === o} onClick={() => onChange(o)}>{o}</button>)}
+    <div className="flex gap-[3px] rounded-[14px] bg-card p-[3px] phone:ml-auto" role="group" aria-label="View">
+      {options.map((o) => <button key={o} className="bg-card aria-pressed:bg-ink aria-pressed:text-page phone:px-3" aria-pressed={value === o} onClick={() => onChange(o)}>{o}</button>)}
     </div>
   )
 }
 
-// One month, as a calendar or as a list.
+// One month, as a calendar grid or as a list.
 function Month({ days, today, selected, view, setView, onPick }) {
-  const [layout, setLayout] = useLayout('my-days-layout', ['Calendar', 'List'])
+  const [layout, setLayout] = useLayout('my-days-layout', ['Grid', 'List'])
   const { y, m } = view
   const now = monthOf(today)
   const isCurrent = y === now.y && m === now.m
@@ -284,12 +294,12 @@ function Month({ days, today, selected, view, setView, onPick }) {
   }
   return (
     <section aria-label="Month">
-      <div className="bar">
-        <h2>{monthName(m)} {y}</h2>
-        <button onClick={() => move(-1)} aria-label="Previous month">←</button>
-        <button onClick={() => move(1)} disabled={isCurrent} aria-label="Next month">→</button>
-        <button onClick={() => onPick(today, false)}>Today</button>
-        <Switch options={['Calendar', 'List']} value={layout} onChange={setLayout} />
+      <div className={bar}>
+        <h2 className={barTitle}>{monthName(m)} {y}</h2>
+        <button className={barButton} onClick={() => move(-1)} aria-label="Previous month">←</button>
+        <button className={barButton} onClick={() => move(1)} disabled={isCurrent} aria-label="Next month">→</button>
+        <button className={barButton} onClick={() => onPick(today, false)}>Today</button>
+        <Switch options={['Grid', 'List']} value={layout} onChange={setLayout} />
       </div>
       {layout === 'List'
         ? <MonthList {...{ days, today, selected, y, m, onPick }} />
@@ -302,17 +312,23 @@ function MonthList({ days, today, selected, y, m, onPick }) {
   const written = monthDays(y, m).filter((d) => d && days[d]).reverse() // newest first
   const month = `${y}-${String(m + 1).padStart(2, '0')}`
   const rows = days[month] ? [month, ...written] : written
-  if (!rows.length) return <p className="feed empty">Nothing written in {periodName(month)} yet.</p>
+  if (!rows.length) return <p className={`${card} p-5.5`}>Nothing written in {periodName(month)} yet.</p>
   return (
-    <div className="feed">
+    <div className={`${card} p-2`}>
       {rows.map((k) => (
-        <button key={k} className="entry" aria-pressed={k === selected} onClick={() => onPick(k)}>
+        <button key={k} aria-pressed={k === selected}
+          className="grid w-full grid-cols-[136px_minmax(0,1fr)] items-start gap-x-4 gap-y-1 bg-transparent p-3.5 text-left not-first:mt-1 aria-pressed:bg-soft phone:grid-cols-[minmax(0,1fr)]"
+          onClick={() => onPick(k)}>
           {k === month
             ? <b>Whole month</b>
-            : <b><span className="num">{Number(k.slice(8))}</span> {k === today ? 'Today' : format(k, { weekday: 'long' })}</b>}
-          <span className="bullets">
+            : <b><span className="inline-block min-w-[1.3em] text-[20px]">{Number(k.slice(8))}</span> {k === today ? 'Today' : format(k, { weekday: 'long' })}</b>}
+          <span className="grid gap-1">
             {days[k].map((i) => (
-              <span key={i.id} className={i.star ? 'starred' : undefined}>{i.star && <Star />}{i.text}</span>
+              <span key={i.id} className={`relative pl-6 wrap-anywhere ${i.star
+                ? 'font-bold'
+                : 'before:absolute before:top-[.6em] before:left-1.5 before:size-1.5 before:rounded-full before:bg-ink'}`}>
+                {i.star && <Star className="absolute top-[3px] left-0 size-4.5 fill-accent stroke-accent" />}{i.text}
+              </span>
             ))}
           </span>
         </button>
@@ -324,24 +340,29 @@ function MonthList({ days, today, selected, y, m, onPick }) {
 function MonthGrid({ days, today, selected, y, m, onPick }) {
   return (
     <>
-      <div className="grid weekdays" aria-hidden="true">
+      <div className={`${week} mb-1.5 text-center text-[15px]`} aria-hidden="true">
         {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => <span key={d}>{d}</span>)}
       </div>
-      <div className="grid cells">
+      <div className={week}>
         {monthDays(y, m).map((day, i) => {
           if (!day) return <span key={i} />
           const items = days[day] || []
           const starred = items.some((x) => x.star)
           return (
-            <button key={day} className={starred ? 'cell starred' : 'cell'} disabled={day > today}
+            <button key={day}
+              className={`group relative flex min-h-[104px] flex-col items-stretch gap-1 p-2 text-left text-[14px] leading-tight
+                disabled:opacity-70 disabled:inset-ring disabled:inset-ring-line aria-pressed:inset-ring-4 aria-pressed:inset-ring-ink
+                phone:min-h-[54px] phone:items-center phone:gap-0 phone:px-0.5 phone:py-1.5
+                ${starred ? 'bg-accent text-on-accent' : 'bg-card disabled:bg-transparent'}`}
+              disabled={day > today}
               aria-pressed={day === selected} aria-current={day === today ? 'date' : undefined}
               aria-label={`${longDate(day)}, ${count(items.length, 'bullet')}${starred ? ', has a highlight' : ''}`}
               onClick={() => onPick(day)}>
-              <b>{Number(day.slice(8))}</b>
-              <span className="peek">
-                {[...items].sort((a, b) => b.star - a.star).slice(0, 2).map((x) => <span key={x.id}>{x.text}</span>)}
+              <b className="text-[18px] decoration-accent decoration-3 underline-offset-4 group-aria-[current=date]:underline">{Number(day.slice(8))}</b>
+              <span className="phone:hidden">
+                {[...items].sort((a, b) => b.star - a.star).slice(0, 2).map((x) => <span key={x.id} className="block truncate not-first:mt-[3px]">{x.text}</span>)}
               </span>
-              {items.length > 0 && <i className="dot">{items.length}</i>}
+              {items.length > 0 && <i className="absolute top-[9px] right-[9px] not-italic phone:static phone:text-[13px]">{items.length}</i>}
             </button>
           )
         })}
@@ -379,21 +400,21 @@ function List({ page, days, period: day, today, setItems, onRemove, onAddLines, 
   }
 
   return (
-    <section className={page ? 'day page' : 'day'}>
+    <section className={`${card} ${page ? 'p-[clamp(18px,3vw,32px)] text-[19px]' : 'p-5.5'}`}>
       {day.length === 4 && !page && (
-        <div className="years">
+        <div className="mb-3.5 flex justify-between">
           <button onClick={() => onMove(String(Number(day) - 1))}>← {Number(day) - 1}</button>
           <button disabled={day >= today.slice(0, 4)} onClick={() => onMove(String(Number(day) + 1))}>{Number(day) + 1} →</button>
         </div>
       )}
       {!page && <h2>{day === today ? 'Today' : day.length === 10 ? format(day, { weekday: 'long' }) : periodName(day)}</h2>}
       <p>{{ 4: 'Things from this year, no dates needed', 7: 'Things from this month, no dates needed' }[day.length] || periodName(day)}</p>
-      <ul>
+      <ul className="my-3.5">
         {items.map((item) => (
-          <li key={item.id}>
-            <button className="star" aria-pressed={item.star} aria-label={`Highlight: ${item.text}`} title="Mark as a highlight"
+          <li key={item.id} className="flex items-start border-b border-line py-1">
+            <button className="group -ml-2 bg-transparent p-2" aria-pressed={item.star} aria-label={`Highlight: ${item.text}`} title="Mark as a highlight"
               onClick={() => setItems(day, (all) => all.map((i) => (i.id === item.id ? { ...i, star: !i.star } : i)))}>
-              <Star />
+              <Star className="fill-none stroke-mid group-aria-pressed:fill-accent group-aria-pressed:stroke-accent" />
             </button>
             {editing?.id === item.id ? (
               <input autoFocus aria-label="Edit bullet" value={editing.text}
@@ -405,23 +426,23 @@ function List({ page, days, period: day, today, setItems, onRemove, onAddLines, 
                 }} />
             ) : (
               <>
-                <span className="text"><Tagged text={item.text} onTag={onTag} /></span>
-                <button className="quiet" aria-label={`Edit: ${item.text}`}
+                <span className="flex-1 px-1 py-2.5 wrap-anywhere"><Tagged text={item.text} onTag={onTag} /></span>
+                <button className="bg-transparent px-1.5 py-2 text-[14px]" aria-label={`Edit: ${item.text}`}
                   onClick={() => { cancelled.current = false; setEditing({ id: item.id, text: item.text }) }}>Edit</button>
-                <button className="quiet" aria-label={`Delete: ${item.text}`} onClick={() => onRemove(day, item)}>Delete</button>
+                <button className="bg-transparent px-1.5 py-2 text-[14px]" aria-label={`Delete: ${item.text}`} onClick={() => onRemove(day, item)}>Delete</button>
               </>
             )}
           </li>
         ))}
       </ul>
       <form onSubmit={add}>
-        <label htmlFor="new-bullet">{{ 4: 'What did you do this year?', 7: 'What did you do this month?' }[day.length] || 'What did you do?'}</label>
-        <div>
+        <label htmlFor="new-bullet" className="mb-1.5 block font-[650]">{{ 4: 'What did you do this year?', 7: 'What did you do this month?' }[day.length] || 'What did you do?'}</label>
+        <div className="flex gap-2">
           <input id="new-bullet" value={draft} onChange={(e) => setDraft(e.target.value)} onPaste={paste}
             placeholder={{ 4: 'Learned to drive', 7: 'Finished two books #books' }[day.length] || 'Lunch with Ana #friends'} autoComplete="off" />
-          <button className="solid">Add</button>
+          <button className={solid}>Add</button>
         </div>
-        {day.length < 10 && <p className="hint">Got a lot to add? Paste many lines at once and each becomes a bullet.</p>}
+        {day.length < 10 && <p className="mt-2.5 text-[15px]">Got a lot to add? Paste many lines at once and each becomes a bullet.</p>}
       </form>
     </section>
   )
@@ -434,15 +455,15 @@ function LookBack({ days, period: day, onPick }) {
   const title = { 4: 'Earlier years', 7: `Past ${day.length === 7 ? monthName(Number(day.slice(5)) - 1) : ''} lists`, 10: 'On this day' }[day.length]
   const year = Number(day.slice(0, 4))
   return (
-    <section className="past">
+    <section className="grid gap-2.5">
       <h2>{title}</h2>
       {past.length === 0 && (
         <p>{day.length === 10 ? `Entries from ${format(day, { month: 'long', day: 'numeric' })} in earlier years` : 'Your lists from earlier years'} will show up here.</p>
       )}
       {past.map((d) => (
-        <button key={d} className="memory" onClick={() => onPick(d)}>
+        <button key={d} className={`${row} block border-t-2 border-ink`} onClick={() => onPick(d)}>
           <b>{count(year - Number(d.slice(0, 4)), 'year')} ago</b>
-          {days[d].map((i) => <span key={i.id}>{i.text}</span>)}
+          {days[d].map((i) => <span key={i.id} className="block">{i.text}</span>)}
         </button>
       ))}
     </section>
@@ -453,45 +474,49 @@ function LookBack({ days, period: day, onPick }) {
 function Year({ days, today, y, layout, setLayout, onYear, onPick, children }) {
   const inYear = Object.keys(days).filter((d) => d.slice(0, 4) === String(y)).sort()
   const highlights = inYear.flatMap((d) => days[d].filter((i) => i.star).map((i) => ({ ...i, day: d })))
-  const bar = (
-    <div className="bar">
-      <h2>{y}</h2>
-      <button onClick={() => onYear(String(y - 1))} aria-label="Previous year">←</button>
-      <button onClick={() => onYear(String(y + 1))} disabled={y >= Number(today.slice(0, 4))} aria-label="Next year">→</button>
+  const top = (
+    <div className={bar}>
+      <h2 className={barTitle}>{y}</h2>
+      <button className={barButton} onClick={() => onYear(String(y - 1))} aria-label="Previous year">←</button>
+      <button className={barButton} onClick={() => onYear(String(y + 1))} disabled={y >= Number(today.slice(0, 4))} aria-label="Next year">→</button>
       <Switch options={['List', 'Overview']} value={layout} onChange={setLayout} />
     </div>
   )
   if (layout === 'List') {
     return (
-      <div className="split">
-        <section>{bar}{children}</section>
+      <div className={split}>
+        <section>{top}{children}</section>
         <LookBack days={days} period={String(y)} onPick={onYear} />
       </div>
     )
   }
   return (
-    <div className="split">
+    <div className={split}>
       <section>
-        {bar}
+        {top}
         <p>{count(inYear.filter((d) => d.length === 10).length, 'day')} written down. Stronger color means more bullets, and days with a highlight have a color of their own.</p>
-        <div className="months">
+        <div className="mt-5 grid grid-cols-[repeat(auto-fill,minmax(170px,1fr))] gap-6 phone:grid-cols-2 phone:gap-5">
           {Array.from({ length: 12 }, (_, m) => (
             <div key={m}>
-              <h3>{monthName(m)}</h3>
-              <div className="mini">
+              <h3 className="mb-1.5">{monthName(m)}</h3>
+              <div className="grid grid-cols-7 gap-[3px]">
                 {monthDays(y, m).map((day, i) => {
                   if (!day) return <span key={i} />
                   const items = days[day] || []
                   const level = items.some((x) => x.star) ? 'star' : Math.min(items.length, 3)
                   const label = `${longDate(day)}, ${count(items.length, 'bullet')}`
-                  return <button key={day} data-level={level} disabled={day > today} title={label} aria-label={label} onClick={() => onPick(day)} />
+                  return (
+                    <button key={day} data-level={level} disabled={day > today}
+                      className="aspect-square min-h-0 rounded-[5px] bg-soft p-0 data-[level=1]:bg-mid data-[level=2]:bg-[color-mix(in_oklab,var(--mid),var(--ink)_50%)] data-[level=3]:bg-ink data-[level=star]:bg-accent"
+                      title={label} aria-label={label} onClick={() => onPick(day)} />
+                  )
                 })}
               </div>
             </div>
           ))}
         </div>
       </section>
-      <section className="side day">
+      <section className={`${card} grid scroll-mt-3 gap-1.5 p-5.5`}>
         <h2>Highlights</h2>
         {highlights.length === 0 && <p>Star a bullet and it shows up here.</p>}
         <Results rows={highlights} onPick={onPick} />
@@ -512,12 +537,12 @@ function Search({ days, query, setQuery, onPick }) {
       })
     : []
   return (
-    <section className="search">
+    <section className={`${card} grid gap-4 p-[clamp(18px,3vw,36px)]`}>
       <label htmlFor="search"><h2>When did I…</h2></label>
       <input id="search" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search every day you’ve written" />
-      <div className="tags">
+      <div className="flex flex-wrap gap-2">
         {Object.entries(totals).sort((a, b) => b[1] - a[1]).slice(0, 20).map(([t, n]) => (
-          <button key={t} aria-pressed={query.toLowerCase() === t} onClick={() => setQuery(query.toLowerCase() === t ? '' : t)}>{t} {n}</button>
+          <button key={t} className="aria-pressed:bg-ink aria-pressed:text-page" aria-pressed={query.toLowerCase() === t} onClick={() => setQuery(query.toLowerCase() === t ? '' : t)}>{t} {n}</button>
         ))}
       </div>
       {words.length > 0 && (
@@ -532,7 +557,7 @@ function Search({ days, query, setQuery, onPick }) {
 
 function Results({ rows, onPick }) {
   return rows.map((i) => (
-    <button key={`${i.day}/${i.id}`} className="result" onClick={() => onPick(i.day)}>
+    <button key={`${i.day}/${i.id}`} className={`${row} grid grid-cols-[112px_minmax(0,1fr)] items-start gap-3 border-t border-line`} onClick={() => onPick(i.day)}>
       <b>{periodName(i.day, 'short')}</b>
       <span>{i.text}</span>
     </button>
@@ -541,12 +566,12 @@ function Results({ rows, onPick }) {
 
 function Tagged({ text, onTag }) {
   return text.split(/(#[\p{L}\p{N}_-]+)/gu).map((part, i) =>
-    i % 2 ? <button key={i} className="tag" onClick={() => onTag(part.toLowerCase())}>{part}</button> : part)
+    i % 2 ? <button key={i} className="inline min-h-0 rounded-[6px] px-[5px] py-0" onClick={() => onTag(part.toLowerCase())}>{part}</button> : part)
 }
 
 // The same drawing as public/icon.svg, in the colors of the theme.
 const Logo = () => (
-  <svg className="logo" viewBox="8 4 48 56" aria-hidden="true">
+  <svg className="h-[.95em] flex-none" viewBox="8 4 48 56" aria-hidden="true">
     <rect x="9" y="5" width="46" height="54" rx="10" fill="var(--red)" />
     <path d="M19 5v54" stroke="var(--on-red)" strokeWidth="3" />
     <path d="M29 14l2 4.200 4.600.6-3.400 3.200.9 4.600-4.100-2.300-4.100 2.300.9-4.600-3.400-3.200 4.600-.6z" fill="var(--on-red)" />
@@ -554,8 +579,8 @@ const Logo = () => (
   </svg>
 )
 
-const Star = () => (
-  <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+const Star = ({ className }) => (
+  <svg className={className} viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
     <path d="M12 3l2.7 5.8 6.3.8-4.6 4.4 1.2 6.3L12 17.200l-5.600 3.100 1.200-6.300L3 9.600l6.300-.8z" strokeWidth="1.8" strokeLinejoin="round" />
   </svg>
 )

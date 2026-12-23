@@ -1,7 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/gabarito'
-import './themes.css'
+import './themes.scss'
 import './styles.css'
 import App from './App.jsx'
 

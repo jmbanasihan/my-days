@@ -1,6 +1,6 @@
 # My days
 
-A journal with daily, monthly and yearly bulleted lists. Built with React and Vite.
+A journal with daily, monthly and yearly bulleted lists. Built with React, Vite, Tailwind CSS (component styles) and Sass (color themes, in `src/themes.scss`).
 
 Entries are saved in the browser. With Supabase set up, they also sync to your own account there. They are never part of this repository.
 

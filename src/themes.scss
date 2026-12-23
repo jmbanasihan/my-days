@@ -1,0 +1,38 @@
+@use 'sass:list';
+@use 'sass:map';
+
+// The color themes. To add one, add a line here and its name in themes.js.
+// Colors: page, cards, text, soft buttons, outlines, thin lines, highlight, text on highlight.
+$names: 'bg', 'paper', 'ink', 'soft', 'mid', 'line', 'red', 'on-red';
+
+$dark: (
+  'plum':     (#2b0e22, #421a35, #ffe3ec, #5a2849, #a65580, #6d3659, #ff7a66, #2b0e22),
+  'midnight': (#0d1530, #18234a, #e2e9ff, #25335f, #6379bd, #33437a, #ffb454, #0d1530),
+  'forest':   (#0f2119, #1a3428, #e3f5e6, #27483a, #5c9377, #37604c, #f6c453, #0f2119),
+  'cocoa':    (#24160f, #38241a, #fbe9da, #4d3426, #a5765a, #664735, #ff9a5c, #24160f),
+  'graphite': (#18191b, #26282b, #f0f1f2, #36393d, #7f858d, #484c52, #6fc3ff, #18191b),
+);
+
+$light: (
+  'pink':     (#f7b6c8, #ffffff, #3b0d2c, #fde6ec, #c4688a, #e9a0b6, #cf2318, #ffffff),
+  'sky':      (#a9d6f5, #ffffff, #0b2a45, #e2f2fd, #4d8dba, #a3cbe6, #c2341d, #ffffff),
+  'mint':     (#a8e0c5, #ffffff, #0c3326, #def5ea, #43916f, #9ed3ba, #b83280, #ffffff),
+  'peach':    (#ffc9a3, #ffffff, #45200d, #ffeada, #bd7343, #efbd99, #b3261e, #ffffff),
+  'paper':    (#ececec, #ffffff, #1c1c1e, #e6e6e8, #7d7d84, #cfcfd4, #1a5fd0, #ffffff),
+);
+
+@mixin theme($scheme, $colors) {
+  color-scheme: $scheme;
+  @each $name in $names {
+    --#{$name}: #{list.nth($colors, list.index($names, $name))};
+  }
+}
+
+// Dark plum is the default.
+:root { @include theme(dark, map.get($dark, 'plum')); }
+
+@each $scheme, $themes in (dark: $dark, light: $light) {
+  @each $id, $colors in $themes {
+    [data-theme='#{$id}'] { @include theme($scheme, $colors); }
+  }
+}
