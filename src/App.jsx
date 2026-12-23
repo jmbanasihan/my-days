@@ -117,8 +117,16 @@ function Journal({ user, onSignIn }) {
   }
 
   function surprise() {
-    const past = Object.keys(days).filter((d) => d.length === 10 && d < today && d !== selected)
-    if (past.length) openList(past[Math.floor(Math.random() * past.length)])
+    // Earlier days, months and years, but not the list already on screen.
+    const showing = { Journal: open, Year: String(view.y) }[tab]
+    const past = Object.keys(days).filter((d) => d < today.slice(0, d.length))
+    const others = past.filter((d) => d !== showing)
+    if (!others.length) {
+      setNotice({ text: past.length ? 'This is your only memory so far.' : 'No memories yet. Write something for an earlier day, month or year first.' })
+      return
+    }
+    setNotice((n) => (n?.undo ? n : null))
+    openList(others[Math.floor(Math.random() * others.length)])
   }
 
   async function leave() {
@@ -155,19 +163,19 @@ function Journal({ user, onSignIn }) {
   return (
     <>
       <header>
-        <h1>My days</h1>
+        <h1><Logo /> My days</h1>
         <nav aria-label="Views">
           {TABS.map((t) => (
             <button key={t} aria-current={tab === t ? 'page' : undefined} onClick={() => setTab(t)}>{t}</button>
           ))}
         </nav>
+        <button className="solid random" onClick={surprise}>Random memory</button>
         {supabase && !sample && (!user || journal.status === 'signin') && <button onClick={onSignIn}>Sign in</button>}
         {user && !sample && (
           <button className="me" aria-current={tab === 'Settings' ? 'page' : undefined} onClick={() => setTab('Settings')}>
             <Avatar user={user} /> Settings
           </button>
         )}
-        <button className="solid" onClick={surprise} disabled={!hasEntries}>Random memory</button>
       </header>
 
       {sample && (
@@ -535,6 +543,16 @@ function Tagged({ text, onTag }) {
   return text.split(/(#[\p{L}\p{N}_-]+)/gu).map((part, i) =>
     i % 2 ? <button key={i} className="tag" onClick={() => onTag(part.toLowerCase())}>{part}</button> : part)
 }
+
+// The same drawing as public/icon.svg, in the colors of the theme.
+const Logo = () => (
+  <svg className="logo" viewBox="8 4 48 56" aria-hidden="true">
+    <rect x="9" y="5" width="46" height="54" rx="10" fill="var(--red)" />
+    <path d="M19 5v54" stroke="var(--on-red)" strokeWidth="3" />
+    <path d="M29 14l2 4.200 4.600.6-3.400 3.200.9 4.600-4.100-2.300-4.100 2.300.9-4.600-3.400-3.200 4.600-.6z" fill="var(--on-red)" />
+    <path d="M40 21h7M29 34h.01M38 34h9M29 46h.01M38 46h5" fill="none" stroke="var(--on-red)" strokeWidth="4.5" strokeLinecap="round" />
+  </svg>
+)
 
 const Star = () => (
   <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { clean, difference, load } from './journal.js'
-import { journalKey, pendingKey, read, write } from './storage.js'
+import { journalKey, pendingKey, read, thisTabOnly, write } from './storage.js'
 import { addPending, hasPending, sync } from './sync.js'
 
 // The journal always saves in this browser first. With a signed-in user it also syncs.
@@ -44,6 +44,9 @@ export function useJournal(uid) {
       clearTimeout(timer)
       timer = setTimeout(run, 800)
     }
+    // Closing a tab that forgets everything would lose changes that aren't sent yet.
+    const warn = (e) => { if (thisTabOnly() && hasPending(uid)) e.preventDefault() }
+    window.addEventListener('beforeunload', warn)
     run()
     const every = setInterval(() => document.visibilityState === 'visible' && run(), 60000)
     window.addEventListener('online', run)
@@ -52,6 +55,7 @@ export function useJournal(uid) {
       alive = false
       clearTimeout(timer)
       clearInterval(every)
+      window.removeEventListener('beforeunload', warn)
       window.removeEventListener('online', run)
       document.removeEventListener('visibilitychange', run)
     }

@@ -1,12 +1,18 @@
 import { createClient } from '@supabase/supabase-js'
 import { fromRows } from './journal.js'
-import { erase, journalKey, pendingKey, readJSON, readUser, write } from './storage.js'
+import { erase, journalKey, pendingKey, read, readJSON, readUser, write } from './storage.js'
 
 const url = import.meta.env.VITE_SUPABASE_URL
 const key = import.meta.env.VITE_SUPABASE_KEY
 
 // null until .env is filled in. The journal then simply stays in this browser.
-export const supabase = url && key ? createClient(url, key) : null
+const SESSION = url && `sb-${new URL(url).hostname.split('.')[0]}-auth-token`
+export const supabase = url && key
+  ? createClient(url, key, { auth: { storageKey: SESSION, storage: { getItem: read, setItem: write, removeItem: erase } } })
+  : null
+
+// Who this tab's own saved session belongs to. Supabase also announces sign-ins from other tabs.
+export const sessionOwner = () => readJSON(SESSION)?.user?.id
 
 const pending = (uid) => readJSON(pendingKey(uid)) || {}
 export const hasPending = (uid) => Object.keys(pending(uid)).length > 0

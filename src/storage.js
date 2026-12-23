@@ -5,9 +5,20 @@ const USER = 'my-days-user'
 export const journalKey = (uid) => (uid ? `${STORE}:${uid}` : STORE)
 export const pendingKey = (uid) => `my-days-pending:${uid}` // changes not yet sent to Supabase
 
-export const read = (key) => localStorage.getItem(key)
-export const write = (key, raw) => localStorage.setItem(key, raw) // throws when full or blocked
-export const erase = (key) => localStorage.removeItem(key)
+// Without "Stay signed in", everything about the account lives in sessionStorage instead,
+// which belongs to this tab and disappears when it closes.
+const THIS_TAB_ONLY = 'my-days-this-tab-only'
+export const thisTabOnly = () => sessionStorage.getItem(THIS_TAB_ONLY) === '1'
+export function staySignedIn(yes) {
+  if (yes) sessionStorage.removeItem(THIS_TAB_ONLY)
+  else sessionStorage.setItem(THIS_TAB_ONLY, '1')
+}
+const aboutAccount = (key) => key === USER || /^(sb-|my-days-pending:|my-days-v1:)/.test(key)
+const place = (key) => (aboutAccount(key) && thisTabOnly() ? sessionStorage : localStorage)
+
+export const read = (key) => place(key).getItem(key)
+export const write = (key, raw) => place(key).setItem(key, raw) // throws when full or blocked
+export const erase = (key) => place(key).removeItem(key)
 
 export function readJSON(key) {
   try { return JSON.parse(read(key)) } catch { return null }

@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { supabase } from './sync.js'
-import { readUser, writeUser } from './storage.js'
+import { sessionOwner, supabase } from './sync.js'
+import { readUser, staySignedIn, writeUser } from './storage.js'
 import { applyTheme } from './themes.js'
 
-const profile = (u) => ({ id: u.id, email: u.email, created: u.created_at, name: u.user_metadata?.name || '', theme: u.user_metadata?.theme })
+const profile = (u) => ({ id: u.id, email: u.email, created: u.created_at, name: u.user_metadata?.name || '', avatar: u.user_metadata?.avatar || '', theme: u.user_metadata?.theme })
 
 export function useUser() {
   const [user, setUser] = useState(() => (supabase ? readUser() : null))
@@ -17,16 +17,19 @@ export function useUser() {
       setUser((now) => (JSON.stringify(now) === JSON.stringify(next) ? now : next))
     }
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      // Ignore news from a tab that signed in or out just for itself.
+      if (sessionOwner() !== session?.user.id) return
       if (session) {
         // The other events repeat this browser's saved copy, which can be older than the account.
         if (session.user.id !== readUser()?.id || event === 'USER_UPDATED') accept(session.user)
+        else setUser((now) => now || readUser()) // another tab signed in and saved it first
       } else if (event === 'SIGNED_OUT') {
         writeUser(null)
         setUser(null)
       }
       // Any other missing session can just mean "offline", so the journal stays open.
     })
-    // Pick up a name or theme changed on another device.
+    // Pick up a name, avatar or theme changed on another device.
     if (readUser()) supabase.auth.getUser().then(({ data }) => data.user && data.user.id === readUser()?.id && accept(data.user))
     return () => data.subscription.unsubscribe()
   }, [])
@@ -54,6 +57,7 @@ export function SignIn({ onClose }) {
   const [step, setStep] = useState('signin')
   const [email, setEmail] = useState('')
   const [show, setShow] = useState(false)
+  const [stay, setStay] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [note, setNote] = useState('')
@@ -82,12 +86,14 @@ export function SignIn({ onClose }) {
     const form = new FormData(e.currentTarget)
     attempt(async () => {
       if (step === 'signin') {
+        staySignedIn(stay)
         ok(await supabase.auth.signInWithPassword({ email: email.trim(), password: form.get('password') }))
         onClose()
       } else if (step === 'email') {
         await sendCode()
         go('code')
       } else if (step === 'code') {
+        staySignedIn(stay)
         ok(await supabase.auth.verifyOtp({ email: email.trim(), token: form.get('code').replace(/\D/g, ''), type: 'recovery' }))
         go('password')
       } else if (step === 'password') {
@@ -103,8 +109,12 @@ export function SignIn({ onClose }) {
   const passwordField = (name, label, autoComplete, minLength) => (
     <>
       <label htmlFor={name}>{label}</label>
-      <input key={name} id={name} name={name} type={show ? 'text' : 'password'} autoComplete={autoComplete} minLength={minLength} required />
-      <label className="check"><input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} /> Show password</label>
+      <span className="secret">
+        <input key={name} id={name} name={name} type={show ? 'text' : 'password'} autoComplete={autoComplete} minLength={minLength} required />
+        <button type="button" aria-label="Show password" aria-pressed={show} title={show ? 'Hide password' : 'Show password'} onClick={() => setShow(!show)}>
+          <Eye open={show} />
+        </button>
+      </span>
     </>
   )
   const button = { signin: 'Sign in', email: 'Send code', code: 'Continue', password: 'Save password', done: 'Done' }[step]
@@ -126,10 +136,20 @@ export function SignIn({ onClose }) {
           </>
         )}
         {step === 'signin' && passwordField('password', 'Password', 'current-password')}
+        {step === 'signin' && (
+          <>
+            <span className="under">
+              <label className="check"><input type="checkbox" checked={stay} onChange={(e) => setStay(e.target.checked)} /> Stay signed in</label>
+              <button type="button" className="link" onClick={() => go('email')}>Forgot password?</button>
+            </span>
+            {!stay && <p role="status">You’ll be signed out when you close this tab. Best for a shared computer.</p>}
+          </>
+        )}
         {step === 'code' && (
           <>
             <label htmlFor="code">Code</label>
             <input id="code" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="\s*(\d\s*){6,10}" title="The digits from the email" required />
+            <button type="button" className="link" disabled={busy} onClick={() => attempt(async () => { await sendCode(); setNote('A new code was sent. Only the newest one works.') })}>Send a new code</button>
           </>
         )}
         {step === 'password' && (
@@ -142,14 +162,19 @@ export function SignIn({ onClose }) {
         {error && <p role="alert">{error}</p>}
         {note && <p role="status">{note}</p>}
         <div>
-          <button className="solid" disabled={busy}>{busy ? 'One moment…' : button}</button>
-          {step === 'signin' && <button type="button" onClick={() => go('email')}>Forgot password</button>}
-          {step === 'code' && (
-            <button type="button" disabled={busy} onClick={() => attempt(async () => { await sendCode(); setNote('A new code was sent. Only the newest one works.') })}>Send again</button>
-          )}
           {step !== 'done' && <button type="button" onClick={onClose}>Cancel</button>}
+          <button className="solid" disabled={busy}>{busy ? 'One moment…' : button}</button>
         </div>
       </form>
     </dialog>
   )
 }
+
+// Crossed out while the password is hidden.
+const Eye = ({ open }) => (
+  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M2 12s3.500-6.500 10-6.500S22 12 22 12s-3.500 6.500-10 6.500S2 12 2 12z" />
+    <circle cx="12" cy="12" r="3" />
+    {!open && <path d="M4 3.500l16 17" />}
+  </svg>
+)
