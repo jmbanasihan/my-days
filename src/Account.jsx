@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { hasPending, sessionOwner, supabase } from './sync.js'
-import { erase, journalKey, readUser, staySignedIn, writeUser } from './storage.js'
+import { PasswordField } from './PasswordField.jsx'
+import { forget, sessionOwner, supabase } from './sync.js'
+import { readUser, staySignedIn, writeUser } from './storage.js'
 import { applyTheme } from './themes.js'
-import { dialog, dialogButtons, dialogLabel, iconButton, solid } from './ui.js'
+import { dialog, dialogButtons, dialogLabel, solid } from './ui.js'
 
 const profile = (u) => ({ id: u.id, email: u.email, created: u.created_at, name: u.user_metadata?.name || '', avatar: u.user_metadata?.avatar || '', theme: u.user_metadata?.theme })
 
@@ -26,9 +27,7 @@ export function useUser() {
         else setUser((now) => now || readUser()) // another tab signed in and saved it first
       } else if (event === 'SIGNED_OUT') {
         // Also happens when another device chose "Sign out everywhere", so leave no copy here.
-        // Changes that were never sent are the exception: they'd be lost.
-        const uid = readUser()?.id
-        if (uid && !hasPending(uid)) erase(journalKey(uid))
+        forget(readUser()?.id)
         writeUser(null)
         setUser(null)
       }
@@ -62,7 +61,6 @@ export function SignIn({ onClose }) {
   const ref = useRef(null)
   const [step, setStep] = useState('signin')
   const [email, setEmail] = useState('')
-  const [show, setShow] = useState(false)
   const [stay, setStay] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -74,7 +72,6 @@ export function SignIn({ onClose }) {
   function go(next) {
     setError('')
     setNote('')
-    setShow(false)
     setStep(next)
   }
 
@@ -112,17 +109,6 @@ export function SignIn({ onClose }) {
     })
   }
 
-  const passwordField = (name, label, autoComplete, minLength) => (
-    <>
-      <label htmlFor={name} className={dialogLabel}>{label}</label>
-      <span className="relative">
-        <input key={name} id={name} name={name} className="pr-[52px] [&::-ms-reveal]:hidden" type={show ? 'text' : 'password'} autoComplete={autoComplete} minLength={minLength} required />
-        <button type="button" className={`${iconButton} absolute top-px right-0.5`} aria-label="Show password" aria-pressed={show} title={show ? 'Hide password' : 'Show password'} onClick={() => setShow(!show)}>
-          <Eye open={show} />
-        </button>
-      </span>
-    </>
-  )
   const button = { signin: 'Sign in', email: 'Send code', code: 'Continue', password: 'Save password', done: 'Done' }[step]
 
   return (
@@ -141,7 +127,7 @@ export function SignIn({ onClose }) {
             <input id="email" name="email" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required />
           </>
         )}
-        {step === 'signin' && passwordField('password', 'Password', 'current-password')}
+        {step === 'signin' && <PasswordField name="password" label="Password" autoComplete="current-password" />}
         {step === 'signin' && (
           <>
             <span className="-mt-1 flex flex-wrap items-center justify-between gap-x-3">
@@ -161,7 +147,7 @@ export function SignIn({ onClose }) {
         {step === 'password' && (
           <>
             <input type="email" autoComplete="username" value={email} readOnly hidden />
-            {passwordField('new-password', 'New password', 'new-password', MIN_PASSWORD)}
+            <PasswordField name="new-password" label="New password" autoComplete="new-password" minLength={MIN_PASSWORD} />
           </>
         )}
 
@@ -175,12 +161,3 @@ export function SignIn({ onClose }) {
     </dialog>
   )
 }
-
-// Crossed out while the password is hidden.
-const Eye = ({ open }) => (
-  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M2 12s3.500-6.500 10-6.500S22 12 22 12s-3.500 6.500-10 6.500S2 12 2 12z" />
-    <circle cx="12" cy="12" r="3" />
-    {!open && <path d="M4 3.500l16 17" />}
-  </svg>
-)

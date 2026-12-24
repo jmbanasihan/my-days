@@ -4,6 +4,8 @@ A journal with daily, monthly and yearly bulleted lists. Built with React, Vite,
 
 Entries are saved in the browser. With Supabase set up, they also sync to your own account there. They are never part of this repository.
 
+Backups can be locked with a password (`src/backup.js`). A forgotten backup password can't be recovered.
+
 ## Sync with Supabase
 
 1. Run `supabase/setup.sql` in the project's SQL Editor.

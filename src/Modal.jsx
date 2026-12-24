@@ -7,7 +7,7 @@ export function Modal({ title, onClose, children }) {
   useEffect(() => {
     if (ref.current.open) return
     ref.current.showModal()
-    const field = ref.current.querySelector('input:checked, input:not([type=radio])')
+    const field = ref.current.querySelector('input:checked, input:not([type=radio], [hidden])')
     field?.focus()
     if (field?.type === 'text') field.select()
   }, [])

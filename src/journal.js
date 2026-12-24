@@ -1,4 +1,4 @@
-import { journalKey, read, write } from './storage.js'
+import { damagedKey, journalKey, read, write } from './storage.js'
 
 // Shape: { "2026-12-24": [{ id, text, star, pos }] }, sorted by pos.
 // A day is "2026-12-24", a month's own list is "2026-12" and a year's is "2026".
@@ -34,7 +34,7 @@ export function load(uid) {
   try {
     return clean(JSON.parse(raw))
   } catch {
-    try { write(`${journalKey(uid)}-damaged`, raw) } catch { /* no room for a copy */ } // keep the original
+    try { write(damagedKey(uid), raw) } catch { /* no room for a copy */ } // keep the original
     return {}
   }
 }

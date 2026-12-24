@@ -3,6 +3,8 @@
 const STORE = 'my-days-v1'
 const USER = 'my-days-user'
 export const journalKey = (uid) => (uid ? `${STORE}:${uid}` : STORE)
+export const damagedKey = (uid) => `${journalKey(uid)}-damaged` // a journal that couldn't be read
+export const ADOPTED = `${STORE}-before-account` // signed-out entries that were added to an account
 export const pendingKey = (uid) => `my-days-pending:${uid}` // changes not yet sent to Supabase
 
 // Without "Stay signed in", everything about the account lives in sessionStorage instead,

@@ -1,6 +1,6 @@
 import { createClient } from '@supabase/supabase-js'
 import { fromRows } from './journal.js'
-import { erase, journalKey, pendingKey, read, readJSON, readUser, write } from './storage.js'
+import { ADOPTED, damagedKey, erase, journalKey, pendingKey, read, readJSON, readUser, write } from './storage.js'
 
 const url = import.meta.env.VITE_SUPABASE_URL
 const key = import.meta.env.VITE_SUPABASE_KEY
@@ -70,12 +70,19 @@ async function exchange(uid) {
 // Sends local changes, then takes the account's latest copy. One tab at a time.
 export const sync = (uid) => navigator.locks.request('my-days-sync', () => exchange(uid))
 
+// Leaves no copy of the entries here after signing out, spare copies included.
+// Changes that were never sent are the exception: everything stays put, and they are
+// sent the next time this person signs in here.
+export function forget(uid) {
+  if (!uid || hasPending(uid)) return
+  for (const key of [journalKey(uid), damagedKey(uid), ADOPTED]) erase(key)
+}
+
 // "everywhere" also ends the sessions on every other device.
 export async function signOut(uid, everywhere) {
   await sync(uid).catch(() => {})
   const { error } = await supabase.auth.signOut({ scope: everywhere ? 'global' : 'local' })
   if (error) return false // offline: still signed in, so leave everything in place
-  // Unsent changes stay put, and are sent the next time this person signs in here.
-  if (!hasPending(uid)) erase(journalKey(uid))
+  forget(uid)
   return true
 }

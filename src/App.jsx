@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { SignIn, useUser } from './Account.jsx'
+import { isLocked } from './backup.js'
+import { OpenBackup, SaveBackup } from './BackupForms.jsx'
 import { Modal } from './Modal.jsx'
 import { Avatar, Settings } from './Settings.jsx'
 import { clean, load, merge } from './journal.js'
 import { useJournal } from './useJournal.js'
 import { makeSample } from './sample.js'
 import { format, longDate, monthDays, monthName, periodName, todayKey, toDate } from './dates.js'
-import { erase, journalKey, read, saveBackup, write } from './storage.js'
+import { ADOPTED, erase, journalKey, read, saveBackup, write } from './storage.js'
 import { signOut, supabase } from './sync.js'
 import { card, dialogButtons, solid } from './ui.js'
 
@@ -78,6 +80,8 @@ function Journal({ user, onSignIn }) {
   const [query, setQuery] = useState('')
   const [notice, setNotice] = useState(null)
   const [deleting, setDeleting] = useState(null) // the bullet waiting for a yes: { day, item }
+  const [saving, setSaving] = useState(false) // the Save backup pop-up
+  const [lockedFile, setLockedFile] = useState(null) // a backup waiting for its password
   const dayRef = useRef(null)
 
   const days = sample || journal.days
@@ -166,28 +170,33 @@ function Journal({ user, onSignIn }) {
   function adoptGuest() {
     if (!journal.change((all) => merge(all, guest))) return
     try {
-      write(`${journalKey()}-before-account`, read(journalKey())) // a safety copy
+      write(ADOPTED, read(journalKey())) // a safety copy
       erase(journalKey())
     } catch { /* no room for the copy, so leave the original where it is */ }
     setGuest({})
     setNotice({ text: 'Added to your account.' })
   }
 
-  const backup = () => saveBackup(`my-days-${today}.json`, JSON.stringify(journal.days, null, 2))
+  function save(text, locked) {
+    saveBackup(`my-days-${today}${locked ? '-locked' : ''}.json`, text)
+    setNotice({ text: locked ? 'Backup made. Keep its password somewhere safe.' : 'Backup made. Anyone with the file can read it.' })
+  }
+
+  function addBackup(data) {
+    const incoming = clean(data)
+    const n = Object.keys(incoming).length
+    if (!n) setNotice({ text: 'That file is not a My days backup, so nothing was changed.' })
+    else if (journal.change((all) => merge(all, incoming))) setNotice({ text: `Restored ${count(n, 'list')} from the backup.` })
+  }
 
   async function restore(e) {
     const file = e.target.files[0]
     e.target.value = ''
     if (!file) return
-    try {
-      const incoming = clean(JSON.parse(await file.text()))
-      const n = Object.keys(incoming).length
-      if (!n) throw new Error('empty')
-      const ok = journal.change((all) => merge(all, incoming))
-      if (ok) setNotice({ text: `Restored ${count(n, 'list')} from the backup.` })
-    } catch {
-      setNotice({ text: 'That file is not a My days backup, so nothing was changed.' })
-    }
+    let data = null
+    try { data = JSON.parse(await file.text()) } catch { /* not a backup, which addBackup explains */ }
+    if (isLocked(data)) setLockedFile(data)
+    else addBackup(data)
   }
 
   return (
@@ -258,7 +267,7 @@ function Journal({ user, onSignIn }) {
           {user
             ? <p className="flex-[1_1_280px]">Signed in as {user.email}. <span role="status">{SYNC[journal.status]}</span></p>
             : <p className="flex-[1_1_280px]">Your journal is saved in this browser only. Save a backup now and then.</p>}
-          <button onClick={backup} disabled={!hasEntries}>Save backup</button>
+          <button onClick={() => setSaving(true)} disabled={!hasEntries}>Save backup</button>
           <label className="button">Restore backup
             <input className="absolute size-px min-h-0 p-0 opacity-0" type="file" accept=".json,application/json" onChange={restore} />
           </label>
@@ -266,6 +275,8 @@ function Journal({ user, onSignIn }) {
         </footer>
       )}
 
+      {saving && <SaveBackup days={journal.days} onSave={save} onClose={() => setSaving(false)} />}
+      {lockedFile && <OpenBackup file={lockedFile} onOpen={addBackup} onClose={() => setLockedFile(null)} />}
       {deleting && (
         <Modal title="Delete this bullet?" onClose={() => setDeleting(null)}>
           {(close) => (
