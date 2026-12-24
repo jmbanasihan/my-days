@@ -5,11 +5,34 @@ import { ADOPTED, damagedKey, erase, journalKey, pendingKey, read, readJSON, rea
 const url = import.meta.env.VITE_SUPABASE_URL
 const key = import.meta.env.VITE_SUPABASE_KEY
 
+// Coming back from Google, the address holds either a one-time code or an error. The error is
+// taken out here. Only its short code is kept, because anyone can put text in a link.
+const address = new URL(window.location.href)
+const returned = address.searchParams.has('error') ? address.searchParams : new URLSearchParams(address.hash.slice(1))
+const returnError = returned.get('error_code') || returned.get('error')
+if (returnError) window.history.replaceState(null, '', address.pathname)
+
 // null until .env is filled in. The journal then simply stays in this browser.
 const SESSION = url && `sb-${new URL(url).hostname.split('.')[0]}-auth-token`
 export const supabase = url && key
-  ? createClient(url, key, { auth: { storageKey: SESSION, storage: { getItem: read, setItem: write, removeItem: erase } } })
+  ? createClient(url, key, { auth: { flowType: 'pkce', storageKey: SESSION, storage: { getItem: read, setItem: write, removeItem: erase } } })
   : null
+
+// Why signing in with Google didn't work, or null.
+export async function googleProblem() {
+  if (returnError) return { code: returnError, status: 400 }
+  if (!supabase || !address.searchParams.has('code')) return null
+  const { error } = await supabase.auth.initialize() // already running; this waits for its result
+  if (!error) return null
+  window.history.replaceState(null, '', address.pathname)
+  return error.status ? { code: 'google_unfinished', status: 400 } : error
+}
+
+// Leaves for Google's page, which sends the person back here.
+export const signInWithGoogle = () => supabase.auth.signInWithOAuth({
+  provider: 'google',
+  options: { redirectTo: window.location.origin + window.location.pathname, queryParams: { prompt: 'select_account' } },
+})
 
 // Who this tab's own saved session belongs to. Supabase also announces sign-ins from other tabs.
 export const sessionOwner = () => readJSON(SESSION)?.user?.id
@@ -76,6 +99,15 @@ export const sync = (uid) => navigator.locks.request('my-days-sync', () => excha
 export function forget(uid) {
   if (!uid || hasPending(uid)) return
   for (const key of [journalKey(uid), damagedKey(uid), ADOPTED]) erase(key)
+}
+
+// Deletes the account and its entries for good. Gives back an error, or null.
+export async function deleteAccount(uid) {
+  const { error, status } = await supabase.rpc('delete_my_account')
+  if (error) return { code: error.code, message: error.message, status }
+  erase(pendingKey(uid)) // nothing is left to send these to
+  forget(uid)
+  return null
 }
 
 // "everywhere" also ends the sessions on every other device.

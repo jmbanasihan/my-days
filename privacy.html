@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <title>Privacy - My days</title>
+    <script src="/theme.js"></script>
+    <script type="module" src="/src/privacy.js"></script>
+  </head>
+  <body>
+    <main class="mx-auto grid max-w-[720px] gap-7 px-[max(16px,3vw)] py-8 [&_a]:underline [&_a]:underline-offset-[3px] [&_h2]:mb-2 [&_h2]:text-[24px] [&_li]:mt-1.5 [&_section>p+p]:mt-2.5 [&_ul]:list-disc [&_ul]:pl-5.5">
+      <header class="grid gap-3">
+        <p><a href="./">Back to My days</a></p>
+        <h1>Privacy</h1>
+        <p>Last updated December 24, 2026</p>
+      </header>
+
+      <section class="rounded-[20px] bg-card p-6.5">
+        <h2>The short version</h2>
+        <ul>
+          <li>Your journal is for you. It isn’t sold, shared or used for ads.</li>
+          <li>There are no ads or tracking.</li>
+          <li>Other people using My days can’t see your entries.</li>
+          <li><strong>The owner of My days could technically open entries saved to an account</strong>, because they aren’t encrypted in a way that locks the owner out.</li>
+          <li>You can delete your account and everything in it at any time.</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>If you don’t sign in</h2>
+        <p>Your entries stay in your browser. They aren’t sent to My days, and the owner can’t see them.</p>
+      </section>
+
+      <section>
+        <h2>What’s saved when you sign in</h2>
+        <ul>
+          <li>Your email address and when your account was created.</li>
+          <li>Your entries, their dates, and which ones you starred.</li>
+          <li>The name, avatar and color theme you choose.</li>
+          <li>If you use a password: a scrambled version (a hash) of it, never the password itself.</li>
+          <li>If you use Google: your name, email address, profile picture link and Google account ID. My days uses these only to sign you in and show your name. It can’t see your Google password, Gmail or files.</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>Where it’s kept</h2>
+        <p><a href="https://supabase.com/privacy">Supabase</a> stores accounts and entries and handles signing in. <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare</a> delivers this website. Like most online services, they may record technical details such as your IP address to run and protect their services.</p>
+        <p>A copy is also kept in your browser, so the journal works offline. Signing out removes that copy, unless some changes haven’t been sent to your account yet. My days uses your browser’s storage for this, not advertising cookies.</p>
+      </section>
+
+      <section>
+        <h2>Who can read your entries</h2>
+        <p>You can, once you’re signed in. The database blocks every other user. The owner manages the database, so they have the technical ability to open entries there. Keep that in mind before writing something very private.</p>
+        <p>Anyone using a device where you’re still signed in can also read them.</p>
+      </section>
+
+      <section>
+        <h2>Taking out or deleting your data</h2>
+        <ul>
+          <li><strong>Get a copy:</strong> choose Save backup at the bottom of the journal.</li>
+          <li><strong>Delete an entry:</strong> choose Delete beside it. It’s removed from your account the next time the journal syncs.</li>
+          <li><strong>Delete everything:</strong> go to Settings, then Delete my account. This removes your account and all its entries for good. Supabase may keep its own backups and logs for a limited time.</li>
+        </ul>
+        <p>Backup files you’ve saved are yours, and deleting your account doesn’t remove them.</p>
+      </section>
+
+      <section>
+        <h2>Changes and questions</h2>
+        <p>If this page changes, the date at the top changes too. For questions, <a href="https://github.com/jmbanasihan/my-days/issues">open an issue on GitHub</a>. Anyone can read those, so please don’t include anything private.</p>
+      </section>
+    </main>
+  </body>
+</html>

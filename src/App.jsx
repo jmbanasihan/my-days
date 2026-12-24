@@ -9,7 +9,7 @@ import { useJournal } from './useJournal.js'
 import { makeSample } from './sample.js'
 import { format, longDate, monthDays, monthName, periodName, todayKey, toDate } from './dates.js'
 import { ADOPTED, erase, journalKey, read, saveBackup, write } from './storage.js'
-import { signOut, supabase } from './sync.js'
+import { deleteAccount, googleProblem, signOut, supabase } from './sync.js'
 import { card, dialogButtons, solid } from './ui.js'
 
 // Days: things written on a day. Lists: lists for a whole month or year, no dates needed.
@@ -54,17 +54,20 @@ const SYNC = {
 export default function App() {
   const user = useUser()
   const [signingIn, setSigningIn] = useState(false)
+  const [deleted, setDeleted] = useState(false) // just deleted the account, so say so
+  // Coming back from Google with a problem opens the pop-up again, saying why.
+  useEffect(() => { googleProblem().then((problem) => problem && setSigningIn({ problem })) }, [])
   // A new key per account starts fresh, so one journal never shows inside another.
   // The sign-in box sits outside, so it stays open while a password reset signs you in.
   return (
     <>
-      <Journal key={user?.id || 'guest'} user={user} onSignIn={() => setSigningIn(true)} />
-      {signingIn && <SignIn onClose={() => setSigningIn(false)} />}
+      <Journal key={user?.id || 'guest'} user={user} deleted={deleted} onDeleted={() => setDeleted(true)} onSignIn={() => { setDeleted(false); setSigningIn(true) }} />
+      {signingIn && <SignIn problem={signingIn.problem} onClose={() => setSigningIn(false)} />}
     </>
   )
 }
 
-function Journal({ user, onSignIn }) {
+function Journal({ user, deleted, onDeleted, onSignIn }) {
   const journal = useJournal(user?.id)
   const [guest, setGuest] = useState(() => (user ? load() : {})) // written here before signing in
   const today = useToday()
@@ -78,7 +81,7 @@ function Journal({ user, onSignIn }) {
   const bigDays = monthLayout === 'Grid' && daySize !== '1x' // the calendar gets the full width
   const [listKind, setListKind] = useLayout('my-days-list-kind', ['Year', 'Month']) // which list the Lists tab shows
   const [query, setQuery] = useState('')
-  const [notice, setNotice] = useState(null)
+  const [notice, setNotice] = useState(deleted ? { text: 'Your account and its entries were deleted.' } : null)
   const [deleting, setDeleting] = useState(null) // the bullet waiting for a yes: { day, item }
   const [saving, setSaving] = useState(false) // the Save backup pop-up
   const [lockedFile, setLockedFile] = useState(null) // a backup waiting for its password
@@ -165,6 +168,13 @@ function Journal({ user, onSignIn }) {
 
   async function leave(everywhere) {
     if (!(await signOut(user.id, everywhere))) setNotice({ text: 'Signing out needs an internet connection. You are still signed in.' })
+  }
+
+  async function removeAccount() {
+    const error = await deleteAccount(user.id)
+    if (error) return error
+    onDeleted()
+    await supabase.auth.signOut({ scope: 'local' })
   }
 
   function adoptGuest() {
@@ -259,7 +269,7 @@ function Journal({ user, onSignIn }) {
           </Lists>
         )}
         {tab === 'Search' && <Search {...{ days, query, setQuery }} onPick={openList} />}
-        {tab === 'Settings' && user && <Settings user={user} onSignOut={leave} />}
+        {tab === 'Settings' && user && <Settings user={user} onSignOut={leave} onDelete={removeAccount} onBackup={Object.keys(journal.days).length ? () => setSaving(true) : null} />}
       </main>
 
       {!sample && (
@@ -272,6 +282,7 @@ function Journal({ user, onSignIn }) {
             <input className="absolute size-px min-h-0 p-0 opacity-0" type="file" accept=".json,application/json" onChange={restore} />
           </label>
           <button onClick={() => { setSample(makeSample()); setNotice(null); setTab((t) => (t === 'Settings' ? 'Days' : t)) }}>See it with sample days</button>
+          <a className="px-2 py-2.5 underline underline-offset-[3px]" href="./privacy.html">Privacy</a>
         </footer>
       )}
 

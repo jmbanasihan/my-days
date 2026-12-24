@@ -8,5 +8,5 @@ export default defineConfig(({ mode }) => {
   if (loadEnv(mode, process.cwd()).VITE_SUPABASE_KEY?.startsWith('sb_secret_')) {
     throw new Error('.env has a SECRET Supabase key. Use the publishable key (sb_publishable_...) instead.')
   }
-  return { base: './', plugins: [react(), tailwindcss()], server: { port: 5287, strictPort: true } }
+  return { base: './', plugins: [react(), tailwindcss()], build: { rolldownOptions: { input: ['index.html', 'privacy.html'] } }, server: { port: 5287, strictPort: true } }
 })

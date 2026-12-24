@@ -27,7 +27,7 @@ function NameForm({ id, saved, onSaved, onCancel }) {
     e.preventDefault()
     setSaving(true)
     setError('')
-    const { error } = await supabase.auth.updateUser({ data: { name: name.trim() } })
+    const { error } = await supabase.auth.updateUser({ data: { display_name: name.trim() } })
     setSaving(false)
     if (error) setError(`Your name wasn’t saved. ${explain(error)}`)
     else onSaved()
@@ -84,9 +84,41 @@ function AvatarForm({ user, onSaved, onCancel }) {
 }
 
 // Name, avatar and theme are kept in the Supabase account, so they follow you to every device.
-export function Settings({ user, onSignOut }) {
+function DeleteAccount({ onDelete, onBackup, close }) {
+  const [typed, setTyped] = useState('')
+  const [deleting, setDeleting] = useState(false)
+  const [error, setError] = useState('')
+
+  async function submit(e) {
+    e.preventDefault()
+    setDeleting(true)
+    setError('')
+    const problem = await onDelete()
+    if (!problem) return // signed out, so this is gone
+    setDeleting(false)
+    setError(`Your account wasn’t deleted. ${explain(problem)}`)
+  }
+
+  return (
+    <form className="grid gap-2.5" onSubmit={submit}>
+      <p>This deletes your account and <b>all your entries on every device</b>. It can’t be undone.</p>
+      {onBackup && (
+        <p>Want to keep a copy? <button type="button" className="inline min-h-0 bg-transparent p-0 underline underline-offset-[3px] shadow-none hover:decoration-2" disabled={deleting} onClick={() => { close(); onBackup() }}>Save a backup first</button></p>
+      )}
+      <label htmlFor="delete-check" className={dialogLabel}>Type DELETE to confirm</label>
+      <input id="delete-check" value={typed} autoComplete="off" autoCapitalize="characters" spellCheck="false" onChange={(e) => setTyped(e.target.value)} />
+      {error && <p role="alert" className="text-accent">{error}</p>}
+      <div className={dialogButtons}>
+        <button type="button" disabled={deleting} onClick={close}>Cancel</button>
+        <button className={solid} disabled={deleting || typed.trim().toUpperCase() !== 'DELETE'}>{deleting ? 'Deleting…' : 'Delete my account'}</button>
+      </div>
+    </form>
+  )
+}
+
+export function Settings({ user, onSignOut, onDelete, onBackup }) {
   const savedName = user.name || ''
-  const [editing, setEditing] = useState(null) // the open pop-up: 'name', 'avatar' or 'everywhere'
+  const [editing, setEditing] = useState(null) // the open pop-up: 'name', 'avatar', 'everywhere' or 'delete'
   const [note, setNote] = useState('')
   const [theme, setTheme] = useState(currentTheme)
   const [themeNote, setThemeNote] = useState('')
@@ -181,13 +213,23 @@ export function Settings({ user, onSignOut }) {
             {(close) => (
               <>
                 <p>This signs you out on all your devices, including this one. A device that’s offline signs out once it’s back online, and it can take up to an hour.</p>
-                <p className="mt-2.5">Lost a device? Change your password too, with “Forgot password?” on the sign-in box.</p>
                 <div className={`${dialogButtons} pt-2.5`}>
                   <button onClick={close}>Cancel</button>
                   <button className={solid} onClick={() => { close(); leave(true) }}>Sign out everywhere</button>
                 </div>
               </>
             )}
+          </Modal>
+        )}
+      </section>
+
+      <section className={section}>
+        <h2>Delete my account</h2>
+        <p>Removes your account and all its entries for good.</p>
+        <button onClick={() => setEditing('delete')}>Delete my account</button>
+        {editing === 'delete' && (
+          <Modal title="Delete your account?" onClose={() => setEditing(null)}>
+            {(close) => <DeleteAccount onDelete={onDelete} onBackup={onBackup} close={close} />}
           </Modal>
         )}
       </section>
