@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { sessionOwner, supabase } from './sync.js'
-import { readUser, staySignedIn, writeUser } from './storage.js'
+import { hasPending, sessionOwner, supabase } from './sync.js'
+import { erase, journalKey, readUser, staySignedIn, writeUser } from './storage.js'
 import { applyTheme } from './themes.js'
 import { dialog, dialogButtons, dialogLabel, iconButton, solid } from './ui.js'
 
@@ -25,6 +25,10 @@ export function useUser() {
         if (session.user.id !== readUser()?.id || event === 'USER_UPDATED') accept(session.user)
         else setUser((now) => now || readUser()) // another tab signed in and saved it first
       } else if (event === 'SIGNED_OUT') {
+        // Also happens when another device chose "Sign out everywhere", so leave no copy here.
+        // Changes that were never sent are the exception: they'd be lost.
+        const uid = readUser()?.id
+        if (uid && !hasPending(uid)) erase(journalKey(uid))
         writeUser(null)
         setUser(null)
       }

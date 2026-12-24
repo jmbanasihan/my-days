@@ -70,9 +70,10 @@ async function exchange(uid) {
 // Sends local changes, then takes the account's latest copy. One tab at a time.
 export const sync = (uid) => navigator.locks.request('my-days-sync', () => exchange(uid))
 
-export async function signOut(uid) {
+// "everywhere" also ends the sessions on every other device.
+export async function signOut(uid, everywhere) {
   await sync(uid).catch(() => {})
-  const { error } = await supabase.auth.signOut({ scope: 'local' })
+  const { error } = await supabase.auth.signOut({ scope: everywhere ? 'global' : 'local' })
   if (error) return false // offline: still signed in, so leave everything in place
   // Unsent changes stay put, and are sent the next time this person signs in here.
   if (!hasPending(uid)) erase(journalKey(uid))

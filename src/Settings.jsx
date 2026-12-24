@@ -86,7 +86,7 @@ function AvatarForm({ user, onSaved, onCancel }) {
 // Name, avatar and theme are kept in the Supabase account, so they follow you to every device.
 export function Settings({ user, onSignOut }) {
   const savedName = user.name || ''
-  const [editing, setEditing] = useState(null) // 'name' or 'avatar'
+  const [editing, setEditing] = useState(null) // the open pop-up: 'name', 'avatar' or 'everywhere'
   const [note, setNote] = useState('')
   const [theme, setTheme] = useState(currentTheme)
   const [themeNote, setThemeNote] = useState('')
@@ -105,6 +105,12 @@ export function Settings({ user, onSignOut }) {
     setThemeNote('')
     const { error } = await supabase.auth.updateUser({ data: { theme: id } })
     if (error) setThemeNote(`This color is only on this device for now. ${explain(error)}`)
+  }
+
+  async function leave(everywhere) {
+    setLeaving(true)
+    await onSignOut(everywhere)
+    setLeaving(false)
   }
 
   return (
@@ -166,9 +172,24 @@ export function Settings({ user, onSignOut }) {
       <section className={section}>
         <h2>Sign out</h2>
         <p>Your entries stay in your account. Sign in again any time to see them.</p>
-        <button className={solid} disabled={leaving} onClick={async () => { setLeaving(true); await onSignOut(); setLeaving(false) }}>
-          {leaving ? 'Signing out…' : 'Sign out'}
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button className={solid} disabled={leaving} onClick={() => leave(false)}>{leaving ? 'Signing out…' : 'Sign out'}</button>
+          <button disabled={leaving} onClick={() => setEditing('everywhere')}>Sign out everywhere</button>
+        </div>
+        {editing === 'everywhere' && (
+          <Modal title="Sign out everywhere?" onClose={() => setEditing(null)}>
+            {(close) => (
+              <>
+                <p>This signs you out on all your devices, including this one. A device that’s offline signs out once it’s back online, and it can take up to an hour.</p>
+                <p className="mt-2.5">Lost a device? Change your password too, with “Forgot password?” on the sign-in box.</p>
+                <div className={`${dialogButtons} pt-2.5`}>
+                  <button onClick={close}>Cancel</button>
+                  <button className={solid} onClick={() => { close(); leave(true) }}>Sign out everywhere</button>
+                </div>
+              </>
+            )}
+          </Modal>
+        )}
       </section>
     </div>
   )

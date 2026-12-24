@@ -159,8 +159,8 @@ function Journal({ user, onSignIn }) {
     openList(others[Math.floor(Math.random() * others.length)])
   }
 
-  async function leave() {
-    if (!(await signOut(user.id))) setNotice({ text: 'Signing out needs an internet connection. You are still signed in.' })
+  async function leave(everywhere) {
+    if (!(await signOut(user.id, everywhere))) setNotice({ text: 'Signing out needs an internet connection. You are still signed in.' })
   }
 
   function adoptGuest() {

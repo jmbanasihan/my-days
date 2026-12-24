@@ -1,6 +1,6 @@
 import { read, write } from './storage.js'
 
-// The colors are in themes.scss, under the same ids. index.html reads THEME_KEY too,
+// The colors are in themes.scss, under the same ids. public/theme.js reads THEME_KEY too,
 // so the right colors show before the app loads.
 export const THEMES = [
   ['plum', 'Dark plum'], ['midnight', 'Midnight'], ['forest', 'Forest'], ['cocoa', 'Cocoa'], ['graphite', 'Graphite'],
