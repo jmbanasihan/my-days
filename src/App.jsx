@@ -10,7 +10,9 @@ import { erase, journalKey, read, saveBackup, write } from './storage.js'
 import { signOut, supabase } from './sync.js'
 import { card, dialogButtons, solid } from './ui.js'
 
-const TABS = ['Calendar', 'Year', 'Search']
+// Days: things written on a day. Lists: lists for a whole month or year, no dates needed.
+const TABS = ['Days', 'Lists', 'Search']
+const DAY_VIEWS = ['Grid', 'Rows', 'Overview']
 const wide = 'mx-auto max-w-[1320px] px-[max(16px,3vw)] py-5'
 const split = 'grid grid-cols-[minmax(0,1fr)_minmax(320px,400px)] items-start gap-7 narrow:grid-cols-[minmax(0,1fr)]'
 const strip = 'flex flex-wrap items-center gap-x-4 gap-y-2 bg-ink px-[max(16px,3vw)] py-2 text-page'
@@ -65,14 +67,14 @@ function Journal({ user, onSignIn }) {
   const [guest, setGuest] = useState(() => (user ? load() : {})) // written here before signing in
   const today = useToday()
   const [sample, setSample] = useState(null) // sample days live in memory only
-  const [tab, setTab] = useState('Calendar')
+  const [tab, setTab] = useState('Days')
   const [selected, setSelected] = useState(today)
   const [view, setView] = useState(() => monthOf(today))
   const [scope, setScope] = useState('Day') // which list is open: Day, Month or Year
-  const [monthLayout, setMonthLayout] = useLayout('my-days-layout', ['Grid', 'List'])
+  const [monthLayout, setMonthLayout] = useLayout('my-days-layout', DAY_VIEWS)
   const [daySize, setDaySize] = useLayout('my-days-day-size', Object.keys(DAY_SIZES))
   const bigDays = monthLayout === 'Grid' && daySize !== '1x' // the calendar gets the full width
-  const [yearLayout, setYearLayout] = useLayout('my-days-year-layout', ['List', 'Overview'])
+  const [listKind, setListKind] = useLayout('my-days-list-kind', ['Year', 'Month']) // which list the Lists tab shows
   const [query, setQuery] = useState('')
   const [notice, setNotice] = useState(null)
   const [deleting, setDeleting] = useState(null) // the bullet waiting for a yes: { day, item }
@@ -83,6 +85,7 @@ function Journal({ user, onSignIn }) {
   // The list on show. Month and year lists follow the month in the calendar.
   const monthKey = `${view.y}-${String(view.m + 1).padStart(2, '0')}`
   const open = { Day: selected, Month: monthKey, Year: String(view.y) }[scope]
+  const listKey = listKind === 'Month' ? monthKey : String(view.y)
 
   function change(fn) {
     if (!sample) return journal.change(fn)
@@ -97,20 +100,27 @@ function Journal({ user, onSignIn }) {
     setView((v) => ({ y: Number(k), m: Number(k) === now.y ? Math.min(v.m, now.m) : v.m }))
   }
 
-  // Opens a day or month in the Calendar tab, or a year in the Year tab.
+  // Opens a day in the Days tab, or a month or year in the Lists tab.
   function openList(k, scroll = true) {
-    if (k.length === 4) {
-      showYear(k)
-      setYearLayout('List')
-      setTab('Year')
+    if (k.length < 10) {
+      if (k.length === 4) showYear(k)
+      else setView(monthOf(`${k}-01`))
+      setListKind(k.length === 4 ? 'Year' : 'Month')
+      setTab('Lists')
       window.scrollTo(0, 0)
       return
     }
+    if (monthLayout === 'Overview') setMonthLayout('Grid') // the overview has no room for the day's list
+    showBeside(k, scroll)
+  }
+
+  // Opens a day or month in the list beside the calendar.
+  function showBeside(k, scroll = true) {
     if (k.length === 10) setSelected(k)
     setView(monthOf(k.length === 7 ? `${k}-01` : k))
     setScope(k.length === 7 ? 'Month' : 'Day')
-    setTab('Calendar')
-    // On a phone, or with 2x or 3x days, the day sits below the calendar, so bring it into view.
+    setTab('Days')
+    // On a phone, or with 2x or 3x days, the list sits below the calendar, so bring it into view.
     if (scroll && (bigDays || window.matchMedia('(max-width: 860px)').matches)) {
       setTimeout(() => dayRef.current?.scrollIntoView({ block: 'start' }))
     }
@@ -138,7 +148,7 @@ function Journal({ user, onSignIn }) {
 
   function surprise() {
     // Earlier days, months and years, but not the list already on screen.
-    const showing = { Calendar: open, Year: String(view.y) }[tab]
+    const showing = { Days: monthLayout === 'Overview' ? null : open, Lists: listKey }[tab]
     const past = Object.keys(days).filter((d) => d < today.slice(0, d.length))
     const others = past.filter((d) => d !== showing)
     if (!others.length) {
@@ -183,7 +193,7 @@ function Journal({ user, onSignIn }) {
   return (
     <>
       <header className={`${wide} flex flex-wrap items-center gap-x-7 gap-y-3 phone:gap-x-2`}>
-        <h1 className="flex items-center gap-[.25em] whitespace-nowrap phone:flex-[1_0_calc(100%-180px)]"><Logo /> My days</h1>
+        <h1 className="flex items-center gap-[.25em] whitespace-nowrap phone:flex-[1_0_calc(100%-150px)]"><Logo /> My days</h1>
         <nav aria-label="Views" className="flex gap-1 phone:order-1 phone:gap-0">
           {TABS.map((t) => (
             <button key={t} className="bg-transparent aria-[current=page]:bg-card aria-[current=page]:font-bold phone:px-[9px] phone:text-[16px]"
@@ -214,27 +224,30 @@ function Journal({ user, onSignIn }) {
       {journal.error && <p className={strip} role="alert">{journal.error}</p>}
 
       <main className={wide}>
-        {tab === 'Calendar' && (
+        {tab === 'Days' && monthLayout === 'Overview' && (
+          <Overview {...{ days, today }} y={view.y} setLayout={setMonthLayout} onYear={showYear} onPick={openList} />
+        )}
+        {tab === 'Days' && monthLayout !== 'Overview' && (
           <div className={bigDays ? 'grid gap-7' : split}>
-            <Month {...{ days, today, view, setView, daySize, setDaySize }} layout={monthLayout} setLayout={setMonthLayout} selected={open} onPick={openList} />
+            <Month {...{ days, today, view, setView, daySize, setDaySize }} layout={monthLayout} setLayout={setMonthLayout} selected={open} onPick={showBeside} />
             <div ref={dayRef} className="grid scroll-mt-3 gap-6">
               <div className="-mb-3 grid grid-cols-3 gap-1" role="group" aria-label="List to show">
-                {[['Day', 'Daily'], ['Month', 'Monthly'], ['Year', 'Yearly']].map(([s, label]) => (
-                  <button key={s} className="justify-center bg-transparent aria-pressed:bg-ink aria-pressed:font-bold aria-pressed:text-page" aria-pressed={scope === s} onClick={() => setScope(s)}>{label}</button>
+                {['Day', 'Month', 'Year'].map((s) => (
+                  <button key={s} className="justify-center bg-transparent aria-pressed:bg-ink aria-pressed:font-bold aria-pressed:text-page" aria-pressed={scope === s} onClick={() => setScope(s)}>{s}</button>
                 ))}
               </div>
               <List key={open} {...{ days, today }} period={open} setItems={setItems} onRemove={(day, item) => setDeleting({ day, item })}
                 onAddLines={addLines} onMove={showYear}
                 onTag={(t) => { setQuery(t); setTab('Search') }} />
-              <LookBack days={days} period={open} onPick={scope === 'Year' ? showYear : openList} />
+              <LookBack days={days} period={open} onPick={scope === 'Year' ? showYear : showBeside} />
             </div>
           </div>
         )}
-        {tab === 'Year' && (
-          <Year {...{ days, today }} y={view.y} layout={yearLayout} setLayout={setYearLayout} onYear={showYear} onPick={openList}>
-            <List key={view.y} page {...{ days, today }} period={String(view.y)} setItems={setItems} onRemove={(day, item) => setDeleting({ day, item })}
+        {tab === 'Lists' && (
+          <Lists {...{ days, today, view, setView }} kind={listKind} setKind={setListKind} period={listKey} onYear={showYear} onPick={openList}>
+            <List key={listKey} page {...{ days, today }} period={listKey} setItems={setItems} onRemove={(day, item) => setDeleting({ day, item })}
               onAddLines={addLines} onTag={(t) => { setQuery(t); setTab('Search') }} />
-          </Year>
+          </Lists>
         )}
         {tab === 'Search' && <Search {...{ days, query, setQuery }} onPick={openList} />}
         {tab === 'Settings' && user && <Settings user={user} onSignOut={leave} />}
@@ -249,7 +262,7 @@ function Journal({ user, onSignIn }) {
           <label className="button">Restore backup
             <input className="absolute size-px min-h-0 p-0 opacity-0" type="file" accept=".json,application/json" onChange={restore} />
           </label>
-          <button onClick={() => { setSample(makeSample()); setNotice(null); setTab((t) => (t === 'Settings' ? 'Calendar' : t)) }}>See it with sample days</button>
+          <button onClick={() => { setSample(makeSample()); setNotice(null); setTab((t) => (t === 'Settings' ? 'Days' : t)) }}>See it with sample days</button>
         </footer>
       )}
 
@@ -285,6 +298,11 @@ function monthOf(day) {
   return { y: d.getFullYear(), m: d.getMonth() }
 }
 
+function addMonths({ y, m }, by) {
+  const d = new Date(y, m + by, 1)
+  return { y: d.getFullYear(), m: d.getMonth() }
+}
+
 // Remembers the last choice on this device. It's only a preference, so failing to save is fine.
 function useLayout(name, options) {
   const [layout, setLayout] = useState(() => {
@@ -312,22 +330,18 @@ function Month({ days, today, selected, view, setView, layout, setLayout, daySiz
   const { y, m } = view
   const now = monthOf(today)
   const isCurrent = y === now.y && m === now.m
-  const move = (by) => {
-    const d = new Date(y, m + by, 1)
-    setView({ y: d.getFullYear(), m: d.getMonth() })
-  }
   return (
     <section aria-label="Month">
       <div className={bar}>
         <h2 className={barTitle}>{monthName(m)} {y}</h2>
-        <button className={barButton} onClick={() => move(-1)} aria-label="Previous month">←</button>
-        <button className={barButton} onClick={() => move(1)} disabled={isCurrent} aria-label="Next month">→</button>
+        <button className={barButton} onClick={() => setView(addMonths(view, -1))} aria-label="Previous month">←</button>
+        <button className={barButton} onClick={() => setView(addMonths(view, 1))} disabled={isCurrent} aria-label="Next month">→</button>
         <button className={barButton} onClick={() => onPick(today, false)}>Today</button>
         {/* Phones are too narrow for text inside the days. */}
         {layout === 'Grid' && <Switch label="Day size" className="phone:hidden" options={Object.keys(DAY_SIZES)} value={daySize} onChange={setDaySize} />}
-        <Switch options={['Grid', 'List']} value={layout} onChange={setLayout} />
+        <Switch options={DAY_VIEWS} value={layout} onChange={setLayout} />
       </div>
-      {layout === 'List'
+      {layout === 'Rows'
         ? <MonthList {...{ days, today, selected, y, m, onPick }} />
         : <MonthGrid {...{ days, today, selected, y, m, daySize, onPick }} />}
     </section>
@@ -499,30 +513,39 @@ function LookBack({ days, period: day, onPick }) {
   )
 }
 
-// One year: its own list (passed in as children), or an overview of every day.
-function Year({ days, today, y, layout, setLayout, onYear, onPick, children }) {
-  const inYear = Object.keys(days).filter((d) => d.slice(0, 4) === String(y)).sort()
-  const highlights = inYear.flatMap((d) => days[d].filter((i) => i.star).map((i) => ({ ...i, day: d })))
-  const top = (
-    <div className={bar}>
-      <h2 className={barTitle}>{y}</h2>
-      <button className={barButton} onClick={() => onYear(String(y - 1))} aria-label="Previous year">←</button>
-      <button className={barButton} onClick={() => onYear(String(y + 1))} disabled={y >= Number(today.slice(0, 4))} aria-label="Next year">→</button>
-      <Switch options={['List', 'Overview']} value={layout} onChange={setLayout} />
-    </div>
-  )
-  if (layout === 'List') {
-    return (
-      <div className={split}>
-        <section>{top}{children}</section>
-        <LookBack days={days} period={String(y)} onPick={onYear} />
-      </div>
-    )
-  }
+// The full-page list of one month or year (passed in as children), with no calendar.
+function Lists({ days, today, view, setView, kind, setKind, period, onYear, onPick, children }) {
+  const byMonth = kind === 'Month'
+  const move = (by) => (byMonth ? setView(addMonths(view, by)) : onYear(String(view.y + by)))
   return (
     <div className={split}>
       <section>
-        {top}
+        <div className={bar}>
+          <h2 className={barTitle}>{byMonth && `${monthName(view.m)} `}{view.y}</h2>
+          <button className={barButton} onClick={() => move(-1)} aria-label={`Previous ${kind.toLowerCase()}`}>←</button>
+          <button className={barButton} onClick={() => move(1)} disabled={period >= today.slice(0, period.length)} aria-label={`Next ${kind.toLowerCase()}`}>→</button>
+          <Switch options={['Month', 'Year']} value={kind} onChange={setKind} />
+        </div>
+        {children}
+      </section>
+      <LookBack days={days} period={period} onPick={onPick} />
+    </div>
+  )
+}
+
+// Every day of one year at a glance, with the year's highlights.
+function Overview({ days, today, y, setLayout, onYear, onPick }) {
+  const inYear = Object.keys(days).filter((d) => d.slice(0, 4) === String(y)).sort()
+  const highlights = inYear.flatMap((d) => days[d].filter((i) => i.star).map((i) => ({ ...i, day: d })))
+  return (
+    <div className={split}>
+      <section>
+        <div className={bar}>
+          <h2 className={barTitle}>{y}</h2>
+          <button className={barButton} onClick={() => onYear(String(y - 1))} aria-label="Previous year">←</button>
+          <button className={barButton} onClick={() => onYear(String(y + 1))} disabled={y >= Number(today.slice(0, 4))} aria-label="Next year">→</button>
+          <Switch options={DAY_VIEWS} value="Overview" onChange={setLayout} />
+        </div>
         <p>{count(inYear.filter((d) => d.length === 10).length, 'day')} written down. Stronger color means more bullets, and days with a highlight have a color of their own.</p>
         <div className="mt-5 grid grid-cols-[repeat(auto-fill,minmax(170px,1fr))] gap-6 phone:grid-cols-2 phone:gap-5">
           {Array.from({ length: 12 }, (_, m) => (
